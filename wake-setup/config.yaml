@@ -1,0 +1,33 @@
+name: Wake Setup
+version: "1.0.0"
+slug: wake_setup
+description: Gets a new hub ready for Wake in one run. Safe to run again.
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: once
+boot: manual
+# It installs add-ons, renames the hub and changes Home Assistant's settings,
+# so it needs the Supervisor's full access. It runs once and then stops.
+hassio_api: true
+hassio_role: admin
+homeassistant_api: true
+map:
+  - homeassistant_config:rw
+options:
+  hub_name: wake
+  trusted_proxies: true
+  install_wake_gateway: true
+  install_status_light: true
+  install_music_assistant: true
+  attention_switch: true
+  daily_backups: true
+schema:
+  hub_name: "match(^[a-zA-Z0-9-]{0,40}$)?"
+  trusted_proxies: bool
+  install_wake_gateway: bool
+  install_status_light: bool
+  install_music_assistant: bool
+  attention_switch: bool
+  daily_backups: bool
