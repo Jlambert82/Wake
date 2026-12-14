@@ -1,0 +1,246 @@
+# Wake Gateway: the only door into the hub from a browser or the Wake app.
+# - HTTPS only (TLS 1.2 and 1.3), HTTP is sent to HTTPS
+# - Serves the Wake app; passes only the API and sign-in calls on to Home Assistant
+# - Limits how fast anyone can try to sign in, per device and for the whole hub
+# - Limits connections, request sizes and slow requests so one device can't tie it up
+# Values in %%...%% are filled in by run.sh at start-up.
+
+worker_processes auto;
+pid /run/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1000;      # stays under the hub's limit of 1024 open files
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    sendfile on;
+    server_tokens off;                 # don't say which server or version this is
+    access_log off;                    # nothing about visitors is written to disk
+
+    # ---- Slow or oversized requests (stops "slowloris" style attacks) ----
+    client_header_timeout 10s;
+    client_body_timeout 15s;
+    send_timeout 30s;
+    keepalive_timeout 30s;
+    keepalive_requests 500;
+    reset_timedout_connection on;
+    client_max_body_size 1m;
+    client_body_buffer_size 64k;
+    large_client_header_buffers 4 8k;
+
+    # ---- Rate limits ----
+    # Sign-in: 10 tries a minute from one device (a burst of 6), and 60 a minute for the
+    # whole hub, so a crowd of attackers can't flood the hub's password checks either.
+    limit_req_zone $binary_remote_addr zone=login_ip:10m  rate=10r/m;
+    limit_req_zone $server_port        zone=login_all:1m  rate=60r/m;
+    # Token refresh: the app does this every ~30 minutes, so this is generous.
+    limit_req_zone $binary_remote_addr zone=token_ip:10m  rate=30r/m;
+    # Everything else
+    limit_req_zone $binary_remote_addr zone=api_ip:10m    rate=25r/s;
+    limit_req_zone $binary_remote_addr zone=static_ip:10m rate=40r/s;
+    limit_conn_zone $binary_remote_addr zone=conn_ip:10m;
+    limit_conn_zone $server_port        zone=conn_all:1m;
+    limit_req_status 429;
+    limit_conn_status 429;
+    limit_req_log_level warn;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    # ---- TLS ----
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:TLS:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+    ssl_ecdh_curve X25519:prime256v1:secp384r1;
+
+    upstream homeassistant {
+        server %%UPSTREAM%%;
+        keepalive 16;
+    }
+
+    # ---- Port 80: only ever sends people to HTTPS ----
+    server {
+        listen 80 default_server;
+        listen [::]:80 default_server;
+        limit_conn conn_ip 20;
+        limit_req zone=static_ip burst=50 nodelay;
+        location / {
+            return 301 https://$host$request_uri;
+        }
+    }
+
+    # ---- Port 443: Wake ----
+    server {
+        listen 443 ssl default_server;
+        listen [::]:443 ssl default_server;
+
+        ssl_certificate     %%CERT%%;
+        ssl_certificate_key %%KEY%%;
+
+        limit_conn conn_ip 40;       # open connections from one device
+        limit_conn conn_all 400;     # open connections in total
+
+        # Security headers on every answer
+        %%HSTS%%
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+
+        # Anything passed to Home Assistant gets these. The visitor's address is set here
+        # (never copied from what the visitor sent), so it can't be faked to dodge bans.
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_hide_header X-Powered-By;
+        proxy_hide_header Server;
+
+        # -- Sign-in --
+        location ^~ /auth/login_flow {
+            limit_except POST { deny all; }
+            limit_req zone=login_ip burst=6 nodelay;
+            limit_req zone=login_all burst=30 nodelay;
+            client_max_body_size 8k;
+            proxy_pass http://homeassistant;
+        }
+        location = /auth/token {
+            limit_except POST { deny all; }
+            limit_req zone=token_ip burst=20 nodelay;
+            limit_req zone=login_all burst=30 nodelay;
+            client_max_body_size 8k;
+            proxy_pass http://homeassistant;
+        }
+        # Return from a brand's sign-in page (Spotify and others) while adding it
+        location = /auth/external/callback {
+            limit_except GET { deny all; }
+            limit_req zone=login_ip burst=6 nodelay;
+            proxy_pass http://homeassistant;
+        }
+        # Every other Home Assistant sign-in page stays closed
+        location ^~ /auth/ {
+            return 404;
+        }
+
+        # -- Live updates (WebSocket) --
+        location = /api/websocket {
+            limit_conn conn_ip 8;
+            limit_req zone=api_ip burst=20 nodelay;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_read_timeout 1h;
+            proxy_send_timeout 1h;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- First-time setup: only reachable while the hub isn't set up yet
+        #    (Home Assistant refuses these calls once onboarding is done) --
+        location ^~ /api/onboarding {
+            limit_except GET POST { deny all; }
+            limit_req zone=login_ip burst=6 nodelay;
+            client_max_body_size 16k;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- Restoring a backup file from your computer (big upload, admin only) --
+        location = /api/hassio/backups/new/upload {
+            limit_except POST { deny all; }
+            limit_req zone=api_ip burst=2 nodelay;
+            client_max_body_size 8g;
+            client_body_timeout 120s;
+            proxy_request_buffering off;
+            proxy_read_timeout 30m;
+            proxy_send_timeout 30m;
+            proxy_pass http://homeassistant;
+        }
+        # -- Downloading a backup --
+        location ~ ^/api/hassio/backups/[a-zA-Z0-9]+/download$ {
+            limit_except GET { deny all; }
+            limit_req zone=api_ip burst=2 nodelay;
+            proxy_buffering off;
+            proxy_read_timeout 30m;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- Backups (newer Home Assistant): download and upload big files --
+        location ~ ^/api/backup/download/[a-zA-Z0-9_-]+$ {
+            limit_except GET { deny all; }
+            limit_req zone=api_ip burst=2 nodelay;
+            proxy_buffering off;
+            proxy_read_timeout 30m;
+            proxy_pass http://homeassistant;
+        }
+        location = /api/backup/upload {
+            limit_except POST { deny all; }
+            limit_req zone=api_ip burst=2 nodelay;
+            client_max_body_size 8g;
+            client_body_timeout 120s;
+            proxy_request_buffering off;
+            proxy_read_timeout 30m;
+            proxy_send_timeout 30m;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- The rest of the API (every call needs a valid sign-in token) --
+        location ^~ /api/ {
+            limit_except GET POST DELETE { deny all; }
+            limit_req zone=api_ip burst=80 nodelay;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- Files you put in Home Assistant's www folder (pictures, themes) --
+        location ^~ /local/ {
+            limit_except GET { deny all; }
+            limit_req zone=static_ip burst=100 nodelay;
+            proxy_pass http://homeassistant;
+        }
+
+        # -- The Wake app itself. Home Assistant's own screens are not reachable here. --
+        root /var/www/wake;
+        index index.html;
+        location = /index.html {
+            limit_req zone=static_ip burst=100 nodelay;
+            add_header Cache-Control "no-cache" always;
+            %%HSTS%%
+            add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header X-Frame-Options "DENY" always;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()" always;
+            add_header Cross-Origin-Opener-Policy "same-origin" always;
+            add_header Cross-Origin-Resource-Policy "same-origin" always;
+        }
+        location ~ /\. {
+            return 404;                # never serve hidden files
+        }
+        location / {
+            limit_except GET { deny all; }
+            limit_req zone=static_ip burst=200 nodelay;
+            try_files $uri $uri/ =404;      # Wake uses #/ links, so unknown paths are simply not found
+        }
+
+        error_page 429 = @too_many;
+        location @too_many {
+            default_type application/json;
+            add_header Retry-After 60 always;
+            return 429 '{"message":"Too many tries. Wait a minute, then try again.","code":"rate_limited"}';
+        }
+    }
+}

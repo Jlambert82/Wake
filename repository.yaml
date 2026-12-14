@@ -1,0 +1,5 @@
+# Wake add-ons. Add this repository's link in Home Assistant:
+# Settings › Add-ons › Add-on store › ⋮ › Repositories.
+name: Wake
+url: "https://github.com/YOUR-GITHUB-NAME/wake-addons"
+maintainer: Wake
