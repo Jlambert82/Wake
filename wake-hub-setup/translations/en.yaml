@@ -1,0 +1,19 @@
+configuration:
+  hub_name:
+    name: Hub name
+    description: The hub is reached at this name plus .local. Leave empty to keep the current name.
+  trusted_proxies:
+    name: Settings for Wake Gateway
+    description: Adds the http settings that let Wake Gateway reach Home Assistant.
+  install_wake_gateway:
+    name: Install Wake Gateway
+  install_status_light:
+    name: Install Wake Status Light
+    description: Plug the blink(1) light in first.
+  install_music_assistant:
+    name: Install Music Assistant
+  attention_switch:
+    name: Make the Wake attention switch
+  daily_backups:
+    name: Daily backups
+    description: Backs up every day and keeps the last 7.

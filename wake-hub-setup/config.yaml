@@ -2,6 +2,7 @@ name: Wake Setup
 version: "1.0.0"
 slug: wake_setup
 description: Gets a new hub ready for Wake in one run. Safe to run again.
+url: "https://github.com/Jlambert82/Wake/tree/main/wake-hub-setup"
 arch:
   - aarch64
   - amd64

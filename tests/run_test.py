@@ -6,7 +6,7 @@ from aiohttp import web
 
 os.environ.update(WAKE_SUPERVISOR_URL="http://127.0.0.1:8199", SUPERVISOR_TOKEN="test",
                   WAKE_OPTIONS="/nonexistent", WAKE_CONFIG_DIR="cfg", WAKE_WAIT_SCALE="0.01", WAKE_REPORT="data/report.json")
-spec = importlib.util.spec_from_file_location("ws", os.path.join(os.path.dirname(__file__), "..", "wake-setup", "wake_setup.py"))
+spec = importlib.util.spec_from_file_location("ws", os.path.join(os.path.dirname(__file__), "..", "wake-hub-setup", "wake_setup.py"))
 mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 
 async def main():
