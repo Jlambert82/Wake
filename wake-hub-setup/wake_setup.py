@@ -21,7 +21,16 @@ from pathlib import Path
 import aiohttp
 
 SUPERVISOR = os.environ.get("WAKE_SUPERVISOR_URL", "http://supervisor")
-TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+def _token():
+    """The add-on's key for the Supervisor. s6 keeps it in a file when it isn't passed in."""
+    token = os.environ.get("SUPERVISOR_TOKEN", "")
+    for path in ("/run/s6/container_environment/SUPERVISOR_TOKEN", "/var/run/s6/container_environment/SUPERVISOR_TOKEN"):
+        if not token and os.path.exists(path):
+            token = Path(path).read_text().strip()
+    return token
+
+
+TOKEN = _token()
 OPTIONS = Path(os.environ.get("WAKE_OPTIONS", "/data/options.json"))
 CONFIG_DIR = Path(os.environ.get("WAKE_CONFIG_DIR", "/homeassistant"))
 WAIT = float(os.environ.get("WAKE_WAIT_SCALE", "1"))   # tests shrink the waits
@@ -140,15 +149,24 @@ class CoreSocket:
 # MARK: - Steps
 
 async def wait_for_core(sup):
-    for _ in range(120):
+    if not TOKEN:
+        raise RuntimeError("The add-on has no Supervisor key. Check that hassio_api is true in its config.yaml.")
+    problem = ""
+    for attempt in range(120):
         try:
             info = await sup.call("GET", "/core/info")
             if info.get("version") and await sup.core("GET", "/") is not None:
+                print(f"Home Assistant {info.get('version')} is ready.", flush=True)
                 return
-        except Exception:
-            pass
+            problem = "Home Assistant is still starting"
+        except Exception as error:
+            problem = str(error)
+            if "401" in problem or "unauthorized" in problem.lower():
+                raise RuntimeError(f"The Supervisor refused the add-on's key ({problem}).")
+        if attempt % 6 == 5:      # say why it's waiting every 30 seconds
+            print(f"Still waiting: {problem}", flush=True)
         await asyncio.sleep(5 * WAIT)
-    raise RuntimeError("Home Assistant didn't start within 10 minutes")
+    raise RuntimeError(f"Home Assistant didn't answer within 10 minutes ({problem})")
 
 
 def add_trusted_proxies(report):
