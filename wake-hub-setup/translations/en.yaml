@@ -3,8 +3,8 @@ configuration:
     name: Hub name
     description: The hub is reached at this name plus .local. Leave empty to keep the current name.
   trusted_proxies:
-    name: Settings for Wake Gateway
-    description: Adds the http settings that let Wake Gateway reach Home Assistant.
+    name: Check Wake Gateway's connection
+    description: Says whether Home Assistant trusts Wake Gateway, and if an old http section needs removing. Changes nothing.
   install_wake_gateway:
     name: Install Wake Gateway
   install_status_light:
@@ -16,4 +16,4 @@ configuration:
     name: Make the Wake attention switch
   daily_backups:
     name: Daily backups
-    description: Backs up every day and keeps the last 7.
+    description: Backs up every day, keeps the last 7, and makes an encryption key so backups can be restored.

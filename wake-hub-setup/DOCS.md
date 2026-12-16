@@ -7,17 +7,26 @@ When it's done, a notification in Home Assistant lists what it did and anything 
 
 Each step checks first and only changes what's missing, so it's safe to run again.
 
-1. **Settings for Wake Gateway.** Adds `use_x_forwarded_for` and `trusted_proxies` to
-   `configuration.yaml` (the old file is kept as `configuration.yaml.wake-backup`), checks the
-   settings, then restarts Home Assistant. If the check fails, the old file goes back.
-2. **Wake Gateway, Wake Status Light and Music Assistant.** Installs each one, turns on
+1. **Wake Gateway, Wake Status Light and Music Assistant.** Installs each one, turns on
    *Start on boot* and *Watchdog*, and starts it. Plug the blink(1) light in before running.
-3. **Wake attention switch** (`input_boolean.wake_attention`).
-4. **Daily backups** on the hub, keeping the last 7.
-5. **Hub name.** Renames the hub so it's at `wake.local` (change it in the options).
-6. **Music Assistant** is connected to Home Assistant for you.
+   If Home Assistant isn't using port 80, Wake Gateway also sends `http://` addresses to `https://`.
+2. **Wake attention switch** (`input_boolean.wake_attention`).
+3. **Daily backups** on the hub, keeping the last 7, with an **encryption key** so they can be
+   restored. The key is in the "Wake Setup finished" notification (never in the log), and Wake
+   shows it again in Settings › Backups. Save it somewhere safe.
+4. **Hub name.** Renames the hub so it's at `wake.local` (change it in the options).
+5. **Music Assistant** is connected to Home Assistant for you.
+6. **Checks Wake Gateway's connection.** It says whether Home Assistant trusts the gateway, and
+   whether an old `http:` section should be removed from `configuration.yaml`. It changes nothing.
 
 Turn any step off in the **Configuration** tab.
+
+## What it doesn't touch
+
+Wake Setup never edits `configuration.yaml` or restarts Home Assistant. Since 2026.8, Home Assistant
+keeps its HTTP settings in **Settings › System › Network**, and Wake Gateway works with them as they
+are. For the best setup, turn on **Trust X-Forwarded-For** there and add `172.30.32.0/23` to
+**Trusted proxies**: Home Assistant then sees each device's own address.
 
 ## What it can't do for you
 

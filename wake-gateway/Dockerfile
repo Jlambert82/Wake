@@ -1,7 +1,7 @@
 ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
-RUN apk add --no-cache nginx openssl
+RUN apk add --no-cache nginx openssl curl
 
 COPY rootfs/etc/nginx/nginx.conf.tmpl /etc/nginx/nginx.conf.tmpl
 COPY www /var/www/wake

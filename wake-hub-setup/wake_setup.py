@@ -2,12 +2,15 @@
 
 Each step checks first and only changes what is missing, so running it again is safe.
 Steps (each can be turned off in the add-on's options):
-  1. http settings Wake Gateway needs (trusted proxies), checked before Home Assistant restarts
-  2. installs and starts Wake Gateway, Wake Status Light and Music Assistant
-  3. the "Wake attention" switch
-  4. daily automatic backups, keeping 7
-  5. renames the hub (wake.local)
-  6. finishes Music Assistant's sign-up with Home Assistant
+  1. installs and starts Wake Gateway (with http:// sent to https:// when port 80 is free),
+     Wake Status Light and Music Assistant
+  2. the "Wake attention" switch
+  3. daily automatic backups, keeping 7, with an encryption key so they can be restored
+  4. renames the hub (wake.local)
+  5. finishes Music Assistant's sign-up with Home Assistant
+  6. checks Home Assistant trusts Wake Gateway (recommended, not required)
+It never edits configuration.yaml or restarts Home Assistant: since 2026.8 Home Assistant keeps
+its HTTP settings in Settings › System › Network, and the gateway works with them as they are.
 It ends with a notification in Home Assistant listing what it did and anything left to do.
 """
 
@@ -15,6 +18,8 @@ import asyncio
 import json
 import os
 import re
+import secrets
+import string
 import sys
 from pathlib import Path
 
@@ -36,15 +41,9 @@ CONFIG_DIR = Path(os.environ.get("WAKE_CONFIG_DIR", "/homeassistant"))
 WAIT = float(os.environ.get("WAKE_WAIT_SCALE", "1"))   # tests shrink the waits
 
 MUSIC_ASSISTANT_REPO = "https://github.com/music-assistant/home-assistant-addon"
-HTTP_BLOCK = """
-# Added by Wake Setup: lets the Wake Gateway reach Home Assistant without being banned.
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 172.30.32.0/23
-  ip_ban_enabled: true
-  login_attempts_threshold: 5
-"""
+# Home Assistant itself, reached directly on the add-on network (to check what it trusts).
+CORE_URL = os.environ.get("WAKE_CORE_URL", "http://homeassistant")
+ADDON_NETWORK = "172.30.32.0/23"
 
 DEFAULTS = {
     "hub_name": "wake",
@@ -71,9 +70,10 @@ class Report:
         self.skipped.append(text)
         print(f"[already] {text}", flush=True)
 
-    def fix(self, text):
+    def fix(self, text, log_text=None):
+        """log_text: what to print instead, when text holds a secret (it only goes in the notification)."""
         self.todo.append(text)
-        print(f"[to do] {text}", flush=True)
+        print(f"[to do] {log_text or text}", flush=True)
 
     def markdown(self):
         parts = []
@@ -169,28 +169,50 @@ async def wait_for_core(sup):
     raise RuntimeError(f"Home Assistant didn't answer within 10 minutes ({problem})")
 
 
-def add_trusted_proxies(report):
-    """Adds the http block if there isn't one. Returns True if the file changed."""
-    path = CONFIG_DIR / "configuration.yaml"
-    text = path.read_text() if path.exists() else ""
-    line = re.search(r"^http:(.*)$", text, re.M)
-    if line and line.group(1).strip() and not line.group(1).strip().startswith("#"):
-        report.fix("configuration.yaml loads its http: settings from another file. Add use_x_forwarded_for: true "
-                   "and trusted_proxies: [172.30.32.0/23] there, or Home Assistant will block Wake Gateway.")
-        return False
-    http = re.search(r"^http:[ \t]*(?:#.*)?$((?:\n(?:[ \t].*|[ \t]*))*)", text, re.M)
-    if http is None:
-        (CONFIG_DIR / "configuration.yaml.wake-backup").write_text(text)
-        path.write_text(text.rstrip("\n") + "\n" + HTTP_BLOCK)
-        report.ok("Added the http settings Wake Gateway needs (old file kept as configuration.yaml.wake-backup)")
-        return True
-    block = http.group(1)
-    if "172.30.32.0/23" in block and re.search(r"use_x_forwarded_for:\s*true", block):
-        report.same("http settings for Wake Gateway")
+async def check_gateway_trust(session, report, port):
+    """Wake Gateway works either way; this only says whether Home Assistant sees each device's address."""
+    try:
+        async with session.get(f"{CORE_URL}:{port}/api/", headers={"X-Forwarded-For": "203.0.113.9"},
+                               timeout=aiohttp.ClientTimeout(total=10)) as r:
+            trusted = r.status != 400
+    except Exception:
+        return
+    if trusted:
+        report.same("Home Assistant trusts Wake Gateway")
     else:
-        report.fix("configuration.yaml already has an http: section. Add use_x_forwarded_for: true and "
-                   "trusted_proxies: [172.30.32.0/23] to it by hand, or Home Assistant will block Wake Gateway.")
-    return False
+        report.fix("Recommended: in Settings › System › Network › HTTP server › Reverse proxy, turn on Trust "
+                   f"X-Forwarded-For and add {ADDON_NETWORK}. Wake works without it, but then Home Assistant "
+                   "sees every device as the gateway, so leave IP banning's login attempt limit off until you do.")
+
+
+def old_http_block(report):
+    """configuration.yaml's http: block is ignored since 2026.8 and refused from 2027.2. Never edited here."""
+    path = CONFIG_DIR / "configuration.yaml"
+    try:
+        text = path.read_text() if path.exists() else ""
+    except OSError:
+        return
+    if re.search(r"^http:", text, re.M):
+        report.fix("Remove the http: section from configuration.yaml. Home Assistant now keeps these settings in "
+                   "Settings › System › Network (it already copied them there) and stops starting with it in 2027.2.")
+
+
+async def gateway_port_80(sup, report, slug, core_port):
+    """Send http:// visitors to https://, but only when Home Assistant isn't using port 80 itself."""
+    info = await sup.call("GET", f"/addons/{slug}/info")
+    network = dict(info.get("network") or {})
+    want = None if core_port == 80 else 80
+    if network.get("80/tcp") == want:
+        report.same("Wake Gateway's ports")
+        return
+    network["80/tcp"] = want
+    await sup.call("POST", f"/addons/{slug}/options", {"network": network})
+    if info.get("state") == "started":
+        await sup.call("POST", f"/addons/{slug}/restart", timeout=300)
+    if want:
+        report.ok("Wake Gateway now sends http:// addresses to https://")
+    else:
+        report.same("Wake Gateway on https only (Home Assistant uses port 80)")
 
 
 async def find_addon(sup, names, slug_ends):
@@ -248,20 +270,37 @@ async def attention_switch(ws, sup, report):
     report.ok("Made the Wake attention switch (input_boolean.wake_attention)")
 
 
+def new_backup_key():
+    """A key in Home Assistant's own format: 7 groups of 4 letters and digits."""
+    alphabet = string.ascii_uppercase + string.digits
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(7))
+
+
 async def daily_backups(ws, report):
     config = (await ws.send({"type": "backup/config/info"}) or {}).get("config", {})
-    if (config.get("schedule") or {}).get("recurrence") == "daily" and (config.get("retention") or {}).get("copies"):
-        report.same("Daily backups")
+    create = dict(config.get("create_backup") or {})
+    scheduled = (config.get("schedule") or {}).get("recurrence") == "daily" and (config.get("retention") or {}).get("copies")
+    if scheduled and create.get("password"):
+        report.same("Daily backups, encrypted")
         return
-    agents = await ws.send({"type": "backup/agents/info"}) or {}
-    ids = [a["agent_id"] for a in agents.get("agents", []) if a.get("agent_id", "").endswith(".local")]
-    await ws.send({
-        "type": "backup/config/update",
-        "create_backup": {"agent_ids": ids or ["hassio.local"], "include_all_addons": True, "include_database": True},
-        "retention": {"copies": 7, "days": None},
-        "schedule": {"recurrence": "daily"},
-    })
-    report.ok("Turned on daily backups, keeping the last 7")
+    if not create.get("agent_ids"):
+        agents = await ws.send({"type": "backup/agents/info"}) or {}
+        ids = [a["agent_id"] for a in agents.get("agents", []) if a.get("agent_id", "").endswith(".local")]
+        create["agent_ids"] = ids or ["hassio.local"]
+    key = create.get("password")
+    made_key = not key
+    if made_key:
+        key = new_backup_key()
+    create.update({"password": key, "include_all_addons": True, "include_database": True})
+    update = {"type": "backup/config/update", "create_backup": create, "automatic_backups_configured": True}
+    if not scheduled:
+        update.update({"retention": {"copies": 7, "days": None}, "schedule": {"recurrence": "daily"}})
+    await ws.send(update)
+    report.ok("Turned on daily backups, keeping the last 7" if not scheduled else "Daily backups are now encrypted")
+    if made_key:
+        report.fix(f"Save your backup encryption key somewhere safe, like Apple Passwords: **{key}**. A backup "
+                   "can't be restored without it. Wake shows it again in Settings › Backups.",
+                   log_text="Save your backup encryption key (it's in the Wake Setup notification and Wake › Settings › Backups).")
     report.fix("Keep a copy of backups off the hub too (Home Assistant Cloud or a network drive).")
 
 
@@ -294,14 +333,6 @@ async def finish_music_assistant(sup, ws, report):
     report.fix("Music Assistant is installed. In Settings › Devices & services, add the Music Assistant integration.")
 
 
-async def restart_core(sup, report):
-    check = await sup.call("POST", "/core/check", timeout=300)
-    if isinstance(check, dict) and check.get("result") == "error":
-        raise RuntimeError(check.get("message"))
-    await sup.call("POST", "/core/restart", timeout=600)
-    report.ok("Restarted Home Assistant to use the new settings")
-
-
 async def run(options):
     report = Report()
     async with aiohttp.ClientSession() as session:
@@ -309,19 +340,19 @@ async def run(options):
         print("Waiting for Home Assistant…", flush=True)
         await wait_for_core(sup)
 
-        changed_config = False
-        if options["trusted_proxies"]:
-            try:
-                changed_config = add_trusted_proxies(report)
-            except OSError as error:
-                report.fix(f"Couldn't edit configuration.yaml: {error}")
+        core_port = int((await sup.call("GET", "/core/info")).get("port") or 8123)
 
         try:
             await sup.call("POST", "/store/reload", timeout=300)
         except RuntimeError:
             pass
         if options["install_wake_gateway"]:
-            await install_addon(sup, report, "Wake Gateway", {"Wake Gateway"}, ("_wake_gateway",))
+            gateway = await install_addon(sup, report, "Wake Gateway", {"Wake Gateway"}, ("_wake_gateway",))
+            if gateway:
+                try:
+                    await gateway_port_80(sup, report, gateway, core_port)
+                except RuntimeError as error:
+                    report.fix(f"Couldn't set Wake Gateway's ports: {error}")
         if options["install_status_light"]:
             await install_addon(sup, report, "Wake Status Light", {"Wake Status Light"}, ("_wake_status",))
         music = None
@@ -353,27 +384,22 @@ async def run(options):
             except RuntimeError as error:
                 report.fix(f"Rename the hub in Settings › System › Network ({error})")
 
-        if changed_config:
-            try:
-                await restart_core(sup, report)
-            except RuntimeError as error:
-                # Put the old file back so Home Assistant still starts.
-                backup = CONFIG_DIR / "configuration.yaml.wake-backup"
-                if backup.exists():
-                    (CONFIG_DIR / "configuration.yaml").write_text(backup.read_text())
-                report.fix(f"Home Assistant didn't accept the new settings, so they were taken back out: {error}")
-                changed_config = False
+        if options["trusted_proxies"]:
+            await check_gateway_trust(session, report, core_port)
+            old_http_block(report)
 
         note = {"title": "Wake Setup finished", "message": report.markdown(), "notification_id": "wake_setup"}
-        for _ in range(60):     # after a restart, wait until Home Assistant is back to post it
+        for _ in range(60):     # if Home Assistant is busy, keep trying for a few minutes
             try:
                 await sup.core("POST", "/services/persistent_notification/create", note)
                 break
             except Exception:
                 await asyncio.sleep(5 * WAIT)
+        # The saved report leaves out the backup key; it's only in the notification and in Home Assistant.
         Path(os.environ.get("WAKE_REPORT", "/data/report.json")).write_text(json.dumps(
-            {"done": report.done, "already": report.skipped, "todo": report.todo}, indent=2))
-    print("\n" + report.markdown(), flush=True)
+            {"done": report.done, "already": report.skipped,
+             "todo": [re.sub(r"\*\*[A-Z0-9-]{34}\*\*", "(see the notification)", t) for t in report.todo]}, indent=2))
+    print("\n" + re.sub(r"\*\*[A-Z0-9-]{34}\*\*", "(see the notification)", report.markdown()), flush=True)
     return report
 
 

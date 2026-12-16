@@ -1,0 +1,10 @@
+## 1.1.0
+- Works without changing any Home Assistant settings. Once a minute it checks whether Home Assistant trusts the gateway: if yes, Home Assistant sees each device's own address; if not, the gateway sends no address so every request is still accepted. You no longer see "The hub is turning Wake away".
+- Finds Home Assistant's real port (8123, or 80 on hubs set up since 2026.8).
+- Port 80 is off by default, so the gateway starts on new hubs. Wake Setup turns it on when it's free.
+- The private certificate now includes the hub's IP address, and is remade if the address changes.
+- Fewer connections at once, to stay under the hub's open-file limit (no more worker_connections warning).
+- Wake website 4.3: Settings › Backups shows automatic backups and their encryption key (turn on, show, copy), and Home shows an "Updates ready" chip.
+
+## 1.0.3
+- Wake website 4.2: opened from the hub, Wake never asks for an address.

@@ -1,5 +1,5 @@
 name: Wake Gateway
-version: "1.0.3"
+version: "1.1.0"
 slug: wake_gateway
 description: Wake's secure front door. Serves the Wake app over HTTPS and protects your hub's sign-in.
 url: https://wake.local
@@ -12,10 +12,11 @@ startup: services
 boot: auto
 ports:
   443/tcp: 443
-  80/tcp: 80
+  80/tcp: null
+
 ports_description:
   443/tcp: Wake (HTTPS)
-  80/tcp: Sends HTTP visitors to HTTPS
+  80/tcp: Optional. Sends http:// visitors to https://. Only if Home Assistant isn't using port 80.
 map:
   - ssl:ro
 options:

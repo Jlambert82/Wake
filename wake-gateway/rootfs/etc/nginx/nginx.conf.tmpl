@@ -98,14 +98,12 @@ http {
         add_header Cross-Origin-Opener-Policy "same-origin" always;
         add_header Cross-Origin-Resource-Policy "same-origin" always;
 
-        # Anything passed to Home Assistant gets these. The visitor's address is set here
-        # (never copied from what the visitor sent), so it can't be faked to dodge bans.
+        # Anything passed to Home Assistant gets these. forward.conf is written by run.sh:
+        # if Home Assistant trusts the gateway, it passes on the visitor's address (set here,
+        # never copied from what the visitor sent, so it can't be faked to dodge bans);
+        # if not, it sends none, so Home Assistant still accepts every request.
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        include /etc/nginx/forward.conf;
         proxy_set_header Connection "";
         proxy_connect_timeout 10s;
         proxy_read_timeout 60s;
@@ -143,6 +141,7 @@ http {
         location = /api/websocket {
             limit_conn conn_ip 8;
             limit_req zone=api_ip burst=20 nodelay;
+            include /etc/nginx/forward.conf;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $connection_upgrade;
             proxy_read_timeout 1h;
