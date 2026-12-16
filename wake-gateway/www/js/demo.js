@@ -237,6 +237,9 @@ export class DemoHub {
         throw err("Unknown add-on call");
       }
       case "backup/info": return { backups: this._backups, backing_up: false };
+      case "backup/config/info": return { config: JSON.parse(JSON.stringify(this._backupCfg ||= { create_backup: { agent_ids: [], password: null }, schedule: { recurrence: "never" }, retention: { copies: null }, automatic_backups_configured: false })) };
+      case "backup/agents/info": return { agents: [{ agent_id: "hassio.local" }] };
+      case "backup/config/update": { const c = this._backupCfg ||= {}; for (const k of ["create_backup", "schedule", "retention", "automatic_backups_configured"]) if (k in d) c[k] = d[k]; return null; }
       case "zwave_js/stop_inclusion": return true;
       case "zwave_js/grant_security_classes":
         setTimeout(() => this._zwave?.cb({ event: "validation dsk entry", dsk: "-34521-40211-..." }), 600);

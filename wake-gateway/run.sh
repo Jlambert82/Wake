@@ -4,7 +4,11 @@ set -euo pipefail
 
 CERTFILE="/ssl/$(bashio::config 'certfile')"
 KEYFILE="/ssl/$(bashio::config 'keyfile')"
-UPSTREAM="${WAKE_UPSTREAM:-homeassistant:8123}"
+# Home Assistant's own port: 8123 on older hubs, 80 on new ones (since 2026.8).
+HA_PORT="$(bashio::core.port 2>/dev/null || true)"
+[[ "$HA_PORT" =~ ^[0-9]+$ ]] || HA_PORT=8123
+UPSTREAM="${WAKE_UPSTREAM:-homeassistant:${HA_PORT}}"
+FORWARD_CONF="${WAKE_FORWARD_CONF:-/etc/nginx/forward.conf}"
 HSTS=""
 
 if [[ -f "$CERTFILE" && -f "$KEYFILE" ]]; then
@@ -44,12 +48,80 @@ sed -e "s#%%CERT%%#${CERTFILE}#g" \
     -e "s#%%HSTS%%#${HSTS}#g" \
     /etc/nginx/nginx.conf.tmpl > /etc/nginx/nginx.conf
 
-# Wait for Home Assistant to be reachable by name before starting.
-for _ in $(seq 1 60); do
-    getent hosts "${UPSTREAM%%:*}" >/dev/null 2>&1 && break
-    sleep 2
+# Does Home Assistant trust the gateway to say who each visitor is?
+#   "forward": yes (Trust X-Forwarded-For is on), so pass on each visitor's address.
+#   "plain":   no, so send no address. Home Assistant then accepts every request,
+#              and sees them all as coming from the gateway.
+# Nothing has to be set up in Home Assistant for Wake to work either way.
+detect_mode() {
+    local code
+    code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.9' "http://${UPSTREAM}/api/" || true)"
+    case "$code" in
+        400) echo plain ;;
+        401|200|403) echo forward ;;
+        *) echo unknown ;;
+    esac
+}
+
+write_forward() {
+    if [[ "$1" == forward ]]; then
+        cat > "$FORWARD_CONF" <<'CONF'
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+CONF
+    else
+        cat > "$FORWARD_CONF" <<'CONF'
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For "";
+proxy_set_header X-Forwarded-Proto "";
+proxy_set_header X-Forwarded-Host "";
+proxy_set_header X-Real-IP "";
+CONF
+    fi
+}
+
+explain_mode() {
+    if [[ "$1" == forward ]]; then
+        bashio::log.info "Home Assistant trusts the gateway: it sees each visitor's own address."
+    else
+        bashio::log.info "Home Assistant doesn't trust the gateway yet, so it isn't told visitors' addresses. Wake works normally."
+        bashio::log.info "Optional: in Home Assistant, Settings > System > Network > HTTP server > Reverse proxy, turn on Trust X-Forwarded-For and add 172.30.32.0/23."
+    fi
+}
+
+# Wait up to 2 minutes for Home Assistant, then pick a mode. Until it answers, send no
+# addresses: that works whatever Home Assistant's settings are.
+MODE=unknown
+for _ in $(seq 1 24); do
+    MODE="$(detect_mode)"
+    [[ "$MODE" != unknown ]] && break
+    sleep 5
 done
+[[ "$MODE" == unknown ]] && { bashio::log.warning "Home Assistant isn't answering yet on ${UPSTREAM}. Starting anyway."; MODE=plain; }
+write_forward "$MODE"
+explain_mode "$MODE"
 
 nginx -t
-bashio::log.info "Wake Gateway is running on https://<your hub>/"
-exec nginx -g 'daemon off;'
+bashio::log.info "Wake Gateway is running on https://<your hub>/ (Home Assistant on port ${HA_PORT})"
+nginx -g 'daemon off;' &
+NGINX_PID=$!
+
+# Keep checking once a minute: if someone changes Home Assistant's settings,
+# switch modes without a restart. If nginx stops, stop too, so the watchdog restarts us.
+while kill -0 "$NGINX_PID" 2>/dev/null; do
+    sleep "${WAKE_CHECK_SECONDS:-60}" &
+    wait $! || true
+    kill -0 "$NGINX_PID" 2>/dev/null || break
+    NEW="$(detect_mode)"
+    if [[ "$NEW" != unknown && "$NEW" != "$MODE" ]]; then
+        MODE="$NEW"
+        write_forward "$MODE"
+        explain_mode "$MODE"
+        nginx -s reload
+    fi
+done
+wait "$NGINX_PID"
+exit 1

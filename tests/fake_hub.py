@@ -13,7 +13,10 @@ state = {
     "running": set(),
     "options": {},
     "entities": {},
-    "backup": {"schedule": {"recurrence": "never"}, "retention": {"copies": None}},
+    "backup": {"schedule": {"recurrence": "never"}, "retention": {"copies": None}, "create_backup": {"password": None}},
+    "core_port": 8123,
+    "trust": False,          # Home Assistant's "Trust X-Forwarded-For"
+    "network": {},           # add-on ports, by slug
     "flows": [],
     "ma_entries": [],
     "calls": [],
@@ -28,11 +31,15 @@ async def handle(request):
     path, method = request.path, request.method
     body = await request.json() if request.can_read_body else None
     state["calls"].append(f"{method} {path}")
+
+    if path == "/ha/api/":          # Home Assistant itself, reached directly
+        if request.headers.get("X-Forwarded-For") and not state["trust"]:
+            return web.Response(status=400, text="400: Bad Request")
+        return web.json_response({"message": "Unauthorized"}, status=401)
     if request.headers.get("Authorization") != "Bearer test":
         return web.json_response({"result": "error", "message": "unauthorized"}, status=401)
-
     if path == "/core/info":
-        return ok({"version": "2026.12.0"})
+        return ok({"version": "2026.12.0", "port": state["core_port"]})
     if path == "/core/api/":
         return web.json_response({"message": "API running."})
     if path.startswith("/core/api/states/"):
@@ -63,11 +70,18 @@ async def handle(request):
                 a["installed"] = True
         return ok()
     if path.startswith("/addons/") and path.endswith("/options"):
-        state["options"][path.split("/")[2]] = body
+        slug = path.split("/")[2]
+        if "network" in body:
+            state["network"][slug] = body["network"]
+        state["options"].setdefault(slug, {}).update({k: v for k, v in body.items() if k != "network"})
         return ok()
     if path.startswith("/addons/") and path.endswith("/info"):
         slug = path.split("/")[2]
-        return ok({"state": "started" if slug in state["running"] else "stopped"})
+        net = state["network"].get(slug, {"443/tcp": 443, "80/tcp": None} if slug.endswith("wake_gateway") else {})
+        return ok({"state": "started" if slug in state["running"] else "stopped", "network": net})
+    if path.startswith("/addons/") and path.endswith("/restart"):
+        state.setdefault("addon_restarts", []).append(path.split("/")[2])
+        return ok()
     if path.startswith("/addons/") and path.endswith("/start"):
         slug = path.split("/")[2]
         state["running"].add(slug)
@@ -79,10 +93,8 @@ async def handle(request):
     if path == "/host/options":
         state["hostname"] = body["hostname"]
         return ok()
-    if path == "/core/check":
-        return ok()
-    if path == "/core/restart":
-        state["restarted"] = True
+    if path in ("/core/check", "/core/restart"):
+        state["restarted"] = True      # Wake Setup must never do this any more
         return ok()
     return web.json_response({"result": "error", "message": f"unknown {path}"}, status=404)
 
@@ -105,7 +117,9 @@ async def websocket(request):
         elif t == "backup/agents/info":
             result = {"agents": [{"agent_id": "hassio.local"}, {"agent_id": "cloud.cloud"}]}
         elif t == "backup/config/update":
-            state["backup"] = {"schedule": m["schedule"], "retention": m["retention"], "agents": m["create_backup"]["agent_ids"]}
+            for k in ("schedule", "retention", "create_backup", "automatic_backups_configured"):
+                if k in m:
+                    state["backup"][k] = m[k]
         elif t == "config_entries/get":
             result = state["ma_entries"]
         elif t == "config_entries/flow/progress":

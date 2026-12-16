@@ -19,34 +19,29 @@ way into the hub from a browser.
 
 1. Copy the `wake-gateway` folder to the hub's `/addons/` folder (using the Samba or SSH add-on).
    You should end up with `/addons/wake-gateway/config.yaml`.
-2. In Home Assistant: **Settings → Add-ons → Add-on store → ⋮ → Check for updates**.
-   **Wake Gateway** appears under *Local add-ons*. Install it.
-3. Add the settings below to `configuration.yaml`, check the configuration, and restart Home Assistant.
-4. Start Wake Gateway and turn on **Start on boot** and **Watchdog**.
-5. Open `https://<your hub's address>/`.
+2. In Home Assistant: **Settings → Apps → App store → ⋮ → Check for updates**.
+   **Wake Gateway** appears under *Local apps*. Install it.
+3. Start Wake Gateway and turn on **Start on boot** and **Watchdog**.
+4. Open `https://<your hub's address>/`.
 
-### Required: Home Assistant settings
+### Nothing to set up in Home Assistant
 
-Add this to `configuration.yaml` (merge it with any `http:` you already have):
+The gateway works with Home Assistant's settings as they are. It finds Home Assistant's port
+(8123, or 80 on hubs set up since 2026.8) and checks once a minute whether Home Assistant
+trusts it:
 
-```yaml
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 172.30.32.0/23        # the add-on network: only the Wake Gateway can say who the visitor is
-  ip_ban_enabled: true
-  login_attempts_threshold: 5
-```
+- **Trusted** (Settings › System › Network › HTTP server › Reverse proxy has **Trust X-Forwarded-For**
+  on and `172.30.32.0/23` in **Trusted proxies**): Home Assistant sees each device's own address,
+  so its sign-in blocking and the "signed in from" addresses in Wake are per device. Recommended.
+- **Not trusted:** the gateway doesn't pass on addresses, so Home Assistant accepts every request
+  and sees them all as coming from the gateway. Wake works the same. The gateway's own sign-in
+  limits still apply to each device.
 
-Two-step sign-in (Wake → Settings → Security) works without extra settings. If your
-`configuration.yaml` lists `auth_mfa_modules`, make sure `- type: totp` is one of them.
+> If you turn on **IP banning** with a login attempt limit, also turn on the trust setting above.
+> Otherwise Home Assistant would count everyone's wrong passwords against the gateway.
 
-> **Important:** `use_x_forwarded_for` and `trusted_proxies` must both be set. Without them,
-> Home Assistant sees every visitor as the gateway, and five wrong passwords from anyone
-> would block the gateway itself, so nobody could sign in.
-
-If a device does get blocked, the owner removes its line from `ip_bans.yaml` in the
-config folder and restarts Home Assistant.
+If a device gets blocked, the owner removes its line from `ip_bans.yaml` in the config folder and
+restarts Home Assistant.
 
 ## Certificates
 
@@ -67,21 +62,15 @@ Options:
 
 ## Keep the hub off the internet
 
-- **Don't forward port 8123** on your router. Home Assistant's own screens stay on the home network.
+- **Don't forward Home Assistant's port** (8123, or 80 on newer hubs) on your router. Home Assistant's own screens stay on the home network.
 - For access away from home, use a private tunnel (Tailscale, or Cloudflare Tunnel pointed at
   the gateway on port 443) rather than opening ports. Wake cloud access is planned.
 
-## Advanced: close port 8123 on the home network too
+## Port 80 (optional)
 
-Home Assistant still answers on port 8123 for setup and support. To allow only the gateway,
-add `server_host` under `http:`. Test it first, and keep a way in (SSH) in case you need to undo it:
-
-```yaml
-http:
-  server_host:
-    - 127.0.0.1
-    - 172.30.32.1
-```
+Port 80 is off by default, because hubs set up since Home Assistant 2026.8 use it for
+Home Assistant itself. If your Home Assistant is on 8123, you can turn it on in the add-on's
+**Network** settings so `http://` addresses are sent to `https://`.
 
 ## The Wake iPhone app
 

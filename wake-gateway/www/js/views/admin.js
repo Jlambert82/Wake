@@ -1,13 +1,13 @@
 // Wake setup — the Settings area. Everything Home Assistant's own Settings has, in plain words.
 // The Wake app part (Home, Rooms, Devices, Scenes) stays for using the home; this part is for setting it up.
 
-import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.2";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.2";
-import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.2";
-import { circle, displayState } from "../tiles.js?v=4.2";
-import { formatState } from "../states.js?v=4.2";
+import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.3";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.3";
+import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.3";
+import { circle, displayState } from "../tiles.js?v=4.3";
+import { formatState } from "../states.js?v=4.3";
 
-import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.2";
+import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.3";
 // ---------- small building blocks ----------
 
 export function head(title, desc, ...actions) {
@@ -503,6 +503,76 @@ async function addons(ctx) {
   ];
 }
 
+// Automatic backups and their encryption key. A backup can't be restored without the key,
+// so Wake makes one when backups are turned on and asks the owner to save it.
+function newBackupKey() {
+  // 28 random characters from A–Z and 0–9, every character equally likely (bytes 252+ are skipped).
+  const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const chars = [];
+  while (chars.length < 28) {
+    for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 252 && chars.length < 28) chars.push(abc[b % 36]);
+  }
+  return Array.from({ length: 7 }, (_, g) => chars.slice(g * 4, g * 4 + 4).join("")).join("-");
+}
+
+function showBackupKey(key, fresh) {
+  const s = sheet(fresh ? "Save your backup key" : "Backup encryption key");
+  const copy = h("button", { class: "btn", type: "button" }, icon("copy", 16), "Copy");
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(key); toast("Copied"); } catch (_) { toast("Select the key and copy it instead.", "error"); }
+  });
+  const done = h("button", { class: "btn primary", type: "button", disabled: fresh }, "Done");
+  done.addEventListener("click", () => s.close());
+  const saved = h("input", { type: "checkbox" });
+  saved.addEventListener("change", () => { done.disabled = !saved.checked; });
+  clear(s.body,
+    h("p", { class: "muted" }, "Your backups are locked with this key. To restore one, on this hub or a new one, you'll need it. Keep it somewhere safe outside the hub, like Apple Passwords."),
+    h("p", { class: "center", style: { margin: "18px 0" } }, h("code", { style: { userSelect: "all", fontSize: "17px", letterSpacing: ".06em", padding: "10px 14px", display: "inline-block", borderRadius: "12px", background: "var(--fill)" } }, key)),
+    fresh ? h("label", { class: "check" }, saved, h("span", {}, "I've saved the key somewhere safe")) : null,
+    h("div", { class: "actions" }, copy, done));
+}
+
+async function automaticBackups(ctx) {
+  const { hub } = ctx;
+  const res = await hub.ws("backup/config/info").catch(() => null);
+  if (!res) return null;
+  const cfg = res.config || {};
+  const key = cfg.create_backup?.password;
+  const recurrence = cfg.schedule?.recurrence || "never";
+  const copies = cfg.retention?.copies;
+  const on = recurrence !== "never";
+  const when = { daily: "Every day", mon: "Weekly", custom_days: "On chosen days" }[recurrence] || (on ? "On a schedule" : "Off");
+  const turnOn = h("button", { class: "btn primary small" }, on ? "Add a key" : "Turn on");
+  turnOn.addEventListener("click", async () => {
+    busy(turnOn, true);
+    try {
+      const create = { ...(cfg.create_backup || {}) };
+      if (!create.agent_ids?.length) {
+        const agents = await hub.ws("backup/agents/info").catch(() => ({ agents: [] }));
+        const local = (agents.agents || []).map((a) => a.agent_id).filter((id) => id.endsWith(".local"));
+        create.agent_ids = local.length ? local : ["hassio.local"];
+      }
+      const newKey = create.password || newBackupKey();
+      Object.assign(create, { password: newKey, include_all_addons: true, include_database: true });
+      const update = { create_backup: create, automatic_backups_configured: true };
+      if (!on) Object.assign(update, { schedule: { recurrence: "daily" }, retention: { copies: 7, days: null } });
+      await hub.ws("backup/config/update", update);
+      ctx.refresh();
+      if (newKey !== key) showBackupKey(newKey, true);
+    } catch (e) { busy(turnOn, false); toast(e.message, "error"); }
+  });
+  const showKey = h("button", { class: "btn small" }, "Show key");
+  showKey.addEventListener("click", () => showBackupKey(key, false));
+  const ready = on && key;
+  return card("Automatic backups", h("div", { class: "list" },
+    h("div", { class: "row" },
+      h("span", { class: "kind-ic", style: { color: ready ? "var(--ok)" : "var(--warn)" } }, icon(ready ? "check" : "alert", 18)),
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, ready ? `${when}${copies ? `, keeping the last ${copies}` : ""}` : on ? "Backups aren't encrypted" : "Automatic backups are off"),
+        h("span", { class: "row-sub" }, ready ? "Encrypted. Save the key outside the hub." : on ? "Add a key so they can be restored on a new hub." : "Turn them on so you can get your home back if the hub fails.")),
+      ready ? showKey : turnOn)));
+}
+
 // The add-on store: everything the hub's add-on sources offer.
 async function addonStore(ctx, sup) {
   const s = sheet("Add-on store", { wide: true });
@@ -536,6 +606,7 @@ async function backups(ctx) {
   const info = await hub.ws("backup/info").catch(() => null);
   if (!info) return [head("Backups", "Copies of your whole setup."), note("This Home Assistant doesn't offer backups here."), haLink(hub, "/config/backup")];
   const list = (info.backups || []).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const autoCard = await automaticBackups(ctx);
   const size = (b) => b.size ?? Object.values(b.agents || {}).map((x) => x.size).find((x) => x != null);
   const make = h("button", { class: "btn primary" }, icon("plus", 16), "Back up now");
   make.addEventListener("click", async () => {
@@ -604,6 +675,7 @@ async function backups(ctx) {
   return [
     head("Backups", "Copies of your whole setup, so you can restore it if something goes wrong.", make, hub.demo ? null : upload),
     info.backing_up ? note("A backup is being made right now.") : null,
+    autoCard,
     list.length ? card(null, h("div", { class: "list" }, list.map((b) => {
       const dl = h("button", { class: "icon-btn", "aria-label": `Download ${b.name || "backup"}` }, icon("download", 18));
       dl.addEventListener("click", () => download(b, dl));
