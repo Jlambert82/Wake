@@ -1,13 +1,13 @@
 // Wake setup — the Settings area. Everything Home Assistant's own Settings has, in plain words.
 // The Wake app part (Home, Rooms, Devices, Scenes) stays for using the home; this part is for setting it up.
 
-import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.3";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.3";
-import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.3";
-import { circle, displayState } from "../tiles.js?v=4.3";
-import { formatState } from "../states.js?v=4.3";
+import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.4";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.4";
+import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.4";
+import { circle, displayState } from "../tiles.js?v=4.4";
+import { formatState } from "../states.js?v=4.4";
 
-import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.3";
+import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.4";
 // ---------- small building blocks ----------
 
 export function head(title, desc, ...actions) {

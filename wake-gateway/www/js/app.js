@@ -1,25 +1,25 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.3";
-import { DemoHub } from "./demo.js?v=4.3";
-import { h, clear, icon, spinner, field, setError } from "./ui.js?v=4.3";
-import { logo } from "./brand.js?v=4.3";
-import { welcome } from "./views/welcome.js?v=4.3";
-import { login } from "./views/login.js?v=4.3";
-import { home } from "./views/home.js?v=4.3";
-import { addDevice } from "./views/add.js?v=4.3";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.3";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.3";
-import { people } from "./views/people.js?v=4.3";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.3";
-import { devicePage } from "./views/device.js?v=4.3";
-import { entityPage } from "./views/entity.js?v=4.3";
-import { scenes } from "./views/scenes.js?v=4.3";
-import { updatesPage, checkPage } from "./views/settings.js?v=4.3";
-import { sections, landing } from "./views/admin.js?v=4.3";
-import { security } from "./views/security.js?v=4.3";
-import { routineEditor } from "./views/routine.js?v=4.3";
-import { backdrop } from "./art.js?v=4.3";
+import { Hub } from "./ha.js?v=4.4";
+import { DemoHub } from "./demo.js?v=4.4";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4";
+import { logo } from "./brand.js?v=4.4";
+import { welcome } from "./views/welcome.js?v=4.4";
+import { login } from "./views/login.js?v=4.4";
+import { home, activity } from "./views/home.js?v=4.4";
+import { addDevice } from "./views/add.js?v=4.4";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4";
+import { people } from "./views/people.js?v=4.4";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.4";
+import { devicePage } from "./views/device.js?v=4.4";
+import { entityPage } from "./views/entity.js?v=4.4";
+import { scenes } from "./views/scenes.js?v=4.4";
+import { updatesPage, checkPage } from "./views/settings.js?v=4.4";
+import { sections, landing } from "./views/admin.js?v=4.4";
+import { security } from "./views/security.js?v=4.4";
+import { routineEditor } from "./views/routine.js?v=4.4";
+import { backdrop } from "./art.js?v=4.4";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -27,15 +27,16 @@ const HUB_KEY = "wakeHubUrl";
 
 // The Wake app: [route, label, icon, page]
 const TABS = [
-  ["home", "Home", "home", home],
-  ["rooms", "Rooms", "door", rooms],
-  ["devices", "Devices", "bulb", devices],
-  ["scenes", "Scenes", "sparkles", scenes],
+  ["home", "Home", "tabhome", home],
+  ["rooms", "Rooms", "grid", rooms],
+  ["devices", "Devices", "tabplug", devices],
+  ["scenes", "Scenes", "tabscenes", scenes],
 ];
 // App sub pages: route → [title, page(ctx, param), tab, where Back goes]
 const APP_SUB = {
   room: ["Room", room, "rooms", () => "#/rooms"],
   devices: ["Devices", devicesGroup, "devices", () => "#/devices"],
+  activity: ["Activity", activity, "home", () => "#/home"],
   entity: ["Controls", (c, p) => entityPage(c, p, "app"), "devices", () => "#/devices"],
 };
 // The Settings area: every section, plus pages reached from inside them.
@@ -104,7 +105,7 @@ function hubProblemScreen(kind) {
       h("p", { class: "lead" }, "Wake is running, but Home Assistant behind it isn't responding. It may still be starting up, which can take a few minutes after a restart or update."),
       h("p", { class: "hint" }, "If this lasts more than 10 minutes, restart the hub, or check Settings → Apps → Wake Gateway → Log in Home Assistant.")];
   clear(root, h("div", { class: "onboard" }, h("div", { class: "onboard-card" },
-    h("img", { src: "img/wake-mascot.png", alt: "", width: 56, style: { display: "block", margin: "0 auto 12px" } }),
+    h("img", { src: "img/wake.svg", alt: "", width: 56, style: { display: "block", margin: "0 auto 12px" } }),
     ...body, h("div", { class: "actions" }, retry))));
 }
 
@@ -176,20 +177,6 @@ function shell(hub) {
   const frame = h("div", { class: "content" });
   const shellEl = h("div", { class: "shell" });
 
-  // --- the Wake app sidebar ---
-  const appLink = (id, label, ic) => h("a", { href: `#/${id}`, class: "side-link", "data-id": id }, icon(ic, 19), h("span", {}, label));
-  const homeName = h("span", { class: "side-home" }, "Home");
-  hub.ws("get_config").then((c) => { homeName.textContent = c.location_name || "Home"; }).catch(() => {});
-  const appLinks = TABS.map(([id, label, ic]) => appLink(id, label, ic));
-  const appSide = h("aside", { class: "sidebar", "aria-label": "Wake" },
-    h("a", { class: "side-brand", href: "#/home" }, h("img", { src: "img/wake-mascot.png", alt: "" }),
-      h("span", { class: "side-brand-text" }, h("span", { class: "side-wake" }, "Wake"), homeName)),
-    h("nav", { class: "side-nav" }, appLinks),
-    h("div", { class: "side-bottom" },
-      h("a", { class: "btn ghost side-add", href: "#/settings/add" }, icon("plus", 18), "Add device"),
-      h("a", { class: "btn primary side-add", href: "#/settings" }, icon("settings", 18), "Settings"),
-      hub.demo ? h("span", { class: "badge demo" }, "Demo hub") : null));
-
   // --- the Settings sidebar ---
   const setLinks = SECTIONS.map(([id, title, , ic]) => h("a", { href: `#/settings/${id}`, class: "side-link", "data-id": id }, icon(ic, 18), h("span", {}, title)));
   const setFilter = h("input", { type: "search", placeholder: "Search settings", "aria-label": "Search settings" });
@@ -211,11 +198,22 @@ function shell(hub) {
     setNav,
     hub.demo ? h("div", { class: "side-bottom" }, h("span", { class: "badge demo" }, "Demo hub")) : null);
 
-  // --- phone-size bottom bar for the app ---
-  const tabs = TABS.map(([id, label, ic]) => h("a", { href: `#/${id}`, class: "tab", "data-id": id, "aria-label": label }, icon(ic, 20), h("span", {}, label)));
-  const bar = h("nav", { class: "tabbar-wrap", "aria-label": "Main" },
-    h("nav", { class: "tabbar" }, tabs),
-    h("a", { class: "gcircle", href: "#/settings", "aria-label": "Settings" }, icon("settings", 22)));
+  // --- the app's bottom bar, on every screen size: Music, the four tabs, and + ---
+  const tabs = TABS.map(([id, label, ic]) => h("a", { href: `#/${id}`, class: "tab", "data-id": id, "aria-label": label }, icon(ic, 18), h("span", {}, label)));
+  const addMenu = () => {
+    const s = sheet("Add");
+    const row = (ic, label, href) => h("a", { class: "row", href, onclick: () => s.close() },
+      h("span", { class: "kind-ic" }, icon(ic, 18)), h("span", { class: "row-main" }, h("span", { class: "row-title" }, label)), icon("chevron", 16));
+    s.body.append(h("div", { class: "list" },
+      row("plus", "Add Device", "#/settings/add"),
+      row("bolt", "New Routine", "#/settings/routine/automation/new"),
+      row("door", "New Room", "#/settings/areas"),
+      row("star", "Pin to Home", "#/devices")));
+  };
+  const bar = h("div", { class: "tabbar-wrap" },
+    h("a", { class: "gcircle", href: "#/devices/music", "aria-label": "Music" }, icon("note", 19)),
+    h("nav", { class: "tabbar", "aria-label": "Main" }, tabs),
+    h("button", { class: "gcircle", type: "button", "aria-label": "Add", onclick: addMenu }, icon("plus", 20)));
   clear(root, h("a", { class: "skip", href: "#main", onclick: (e) => { e.preventDefault(); main.focus(); } }, "Skip to content"), shellEl, bar);
 
   let leave = [];
@@ -250,9 +248,9 @@ function shell(hub) {
     }
 
     // which area we're in decides the sidebar and the look
-    clear(shellEl, settingsMode ? setSide : appSide, frame);
+    clear(shellEl, settingsMode ? setSide : null, frame);
     document.body.classList.toggle("mode-settings", settingsMode);
-    (settingsMode ? setLinks : appLinks).forEach((a) => (a.dataset.id === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    if (settingsMode) setLinks.forEach((a) => (a.dataset.id === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     tabs.forEach((a) => (a.dataset.id === current && !settingsMode ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     document.title = `${title} · ${settingsMode ? "Wake Settings" : "Wake"}`;
 
@@ -264,12 +262,17 @@ function shell(hub) {
       signOut: async () => { await hub.logout(); location.hash = ""; start(); },
     };
     const isMain = !backTo && !settingsMode;
-    const top = h("div", { class: "topbar" },
-      isMain
-        ? h("a", { class: "gcircle mascot", href: "#/settings", "aria-label": "Settings" }, h("img", { src: "img/wake-mascot.png", alt: "" }))
-        : backTo ? h("button", { class: `gcircle sm ${settingsMode && backTo === "#/settings" ? "mascot" : ""}`, "aria-label": "Back", onclick: () => (depth > 1 ? history.back() : (location.hash = backTo)) }, icon("left", 20))
-          : h("a", { class: "gcircle sm mascot", href: "#/home", "aria-label": "Back to Wake" }, icon("left", 20)),
-      h("div", { class: "right" }));
+    // Main tabs: today's date, then Activity (clock) and Settings (gear), like the app.
+    const today = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+    const top = isMain
+      ? h("div", { class: "topbar" }, h("span", { class: "top-date" }, today),
+        h("div", { class: "right" },
+          h("a", { class: "gcircle sm", href: "#/activity", "aria-label": "Activity" }, icon("clock", 19)),
+          h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
+      : h("div", { class: "topbar" },
+        backTo ? h("button", { class: "gcircle sm", "aria-label": "Back", onclick: () => (depth > 1 ? history.back() : (location.hash = backTo)) }, icon("left", 20))
+          : h("a", { class: "gcircle sm", href: "#/home", "aria-label": "Back to Wake" }, icon("left", 20)),
+        h("div", { class: "right" }));
     const sameView = main.dataset.view === path;
     const keepScroll = sameView ? window.scrollY : 0;
     if (!sameView) clear(main, top, spinner());

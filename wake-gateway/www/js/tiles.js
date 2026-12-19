@@ -1,8 +1,8 @@
 // Wake setup — GlassTile, Cube and CountBox from the app, plus the app's state wording.
 
-import { h, icon, toast, KIND_STYLE } from "./ui.js?v=4.3";
-import { groupById, isOn, canToggle, domainOf } from "./data.js?v=4.3";
-import { formatState } from "./states.js?v=4.3";
+import { h, icon, toast, KIND_STYLE } from "./ui.js?v=4.4";
+import { groupById, isOn, canToggle, domainOf } from "./data.js?v=4.4";
+import { formatState } from "./states.js?v=4.4";
 
 // Link to an entity: its controls in the app, or its settings when you're in Settings.
 export const entityHref = (id) => `${location.hash.startsWith("#/settings") ? "#/settings/entity/" : "#/entity/"}${encodeURIComponent(id)}`;
