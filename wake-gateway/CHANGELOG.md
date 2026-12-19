@@ -1,3 +1,12 @@
+## 1.1.2
+- Wake website 4.4.1. These fixes were meant to ship in 1.1.1, but GitHub merged it a moment too early and left them out:
+  - The bottom bar is tidier: closed tabs are evenly spaced, the open tab's name always fits inside its pill, and on small phones it shows only the icon.
+  - Settings › Add-ons:
+    - Update buttons sit right on each add-on, with "Update all" and "Check for updates".
+    - Updates no longer give up after 10 seconds.
+    - Updating Wake Gateway itself waits for Wake to restart, then reloads the page.
+  - Settings › Updates has a "Check for updates" button.
+
 ## 1.1.1
 - Wake website 4.4: looks like the iPhone app.
   - DM Sans font (bundled, so it works with no internet).
@@ -8,12 +17,6 @@
   - The app's bottom bar: Music, Home / Rooms / Devices / Scenes (the open one shows its name), and + for Add Device, New Routine, New Room and Pin to Home.
   - The date sits at the top, with Activity (the last day at home) and Settings buttons.
   - There's no sidebar outside Settings, on any screen size.
-  - The bottom bar is tidier: closed tabs are evenly spaced, the open tab's name always fits inside its pill, and on small phones it shows only the icon.
-  - Settings › Add-ons:
-    - Update buttons sit right on each add-on, with "Update all" and "Check for updates".
-    - Updates no longer give up after 10 seconds.
-    - Updating Wake Gateway itself waits for Wake to restart, then reloads the page.
-  - Settings › Updates has a "Check for updates" button.
 
 ## 1.1.0
 - Works without changing any Home Assistant settings. Once a minute it checks whether Home Assistant trusts the gateway: if yes, Home Assistant sees each device's own address; if not, the gateway sends no address so every request is still accepted. You no longer see "The hub is turning Wake away".
