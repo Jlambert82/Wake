@@ -22,7 +22,7 @@ export class DemoHub {
     this._tags = [{ id: "f2e1", name: "Front door tag", last_scanned: new Date(Date.now() - 864e5).toISOString() }];
     this._addons = [
       { name: "File editor", slug: "core_configurator", state: "started", version: "5.8.0", update_available: false },
-      { name: "Samba share", slug: "core_samba", state: "started", version: "12.3.2", update_available: true },
+      { name: "Samba share", slug: "core_samba", state: "started", version: "12.3.2", version_latest: "12.4.0", update_available: true },
       { name: "Zigbee2MQTT", slug: "zigbee2mqtt", state: "stopped", version: "2.1.1", update_available: false },
     ];
     this._mfa = false;
@@ -229,6 +229,8 @@ export class DemoHub {
             { slug: "a0d7b954_zigbee2mqtt", name: "Zigbee2MQTT", description: "Zigbee devices through MQTT.", repository: "a0d7b954", installed: false, available: true },
           ] };
         const st = d.endpoint.match(/^\/store\/addons\/([^/]+)\/(install|update)$/);
+        if (d.endpoint === "/store/reload") return {};
+        if (st && st[2] === "update") { const a = this._addons.find((x) => x.slug === st[1]); if (a) Object.assign(a, { version: a.version_latest || a.version, update_available: false }); return {}; }
         if (st) { if (st[2] === "install") this._addons.push({ slug: st[1], name: st[1].replace(/^core_|^a0d7b954_/, "").replace(/_/g, " "), state: "stopped", version: "1.0.0", description: "" }); return {}; }
         const un = d.endpoint.match(/^\/addons\/([^/]+)\/(uninstall|restart)$/);
         if (un) { if (un[2] === "uninstall") this._addons = this._addons.filter((x) => x.slug !== un[1]); return {}; }

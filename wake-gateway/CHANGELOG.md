@@ -1,3 +1,12 @@
+## 1.1.2
+- Wake website 4.4.1. These fixes were meant to ship in 1.1.1, but GitHub merged it a moment too early and left them out:
+  - The bottom bar is tidier: closed tabs are evenly spaced, the open tab's name always fits inside its pill, and on small phones it shows only the icon.
+  - Settings › Add-ons:
+    - Update buttons sit right on each add-on, with "Update all" and "Check for updates".
+    - Updates no longer give up after 10 seconds.
+    - Updating Wake Gateway itself waits for Wake to restart, then reloads the page.
+  - Settings › Updates has a "Check for updates" button.
+
 ## 1.1.1
 - Wake website 4.4: looks like the iPhone app.
   - DM Sans font (bundled, so it works with no internet).
