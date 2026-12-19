@@ -359,6 +359,16 @@ export class DemoHub {
       }
       return { result: "ok" };
     }
+    if (path.startsWith("/api/logbook/")) {
+      const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
+      return [
+        { when: ago(400), name: "Front Door", message: "was locked", entity_id: "lock.front_door" },
+        { when: ago(180), name: "Jason", message: "arrived home", entity_id: "person.jason" },
+        { when: ago(95), name: "Good Morning", message: "was activated", entity_id: "scene.good_morning" },
+        { when: ago(42), name: "Floor Lamp", message: "turned on", entity_id: "light.floor_lamp" },
+        { when: ago(12), name: "Porch light at sunset", message: "triggered", entity_id: "automation.porch_light_at_sunset" },
+      ];
+    }
     if (path === "/api/repairs/issues/fix") return { type: "form", flow_id: "fix1", step_id: "confirm", data_schema: [], description_placeholders: {} };
     if (path === "/api/repairs/issues/fix/fix1") { this._issues = this._issues.filter((i) => !i.is_fixable); return { type: "create_entry" }; }
     const m = path.match(/^\/api\/config\/(automation|scene|script)\/config\/(.+)$/);

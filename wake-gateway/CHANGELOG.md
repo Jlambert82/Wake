@@ -1,3 +1,14 @@
+## 1.1.1
+- Wake website 4.4: looks like the iPhone app.
+  - DM Sans font (bundled, so it works with no internet).
+  - The Wake Glow background.
+  - The outline Wake logo.
+  - Home shows your home's name with a short line like "Good evening. 3 lights are on."
+  - Scenes sit in a row of small cards, and devices are app-style tiles.
+  - The app's bottom bar: Music, Home / Rooms / Devices / Scenes (the open one shows its name), and + for Add Device, New Routine, New Room and Pin to Home.
+  - The date sits at the top, with Activity (the last day at home) and Settings buttons.
+  - There's no sidebar outside Settings, on any screen size.
+
 ## 1.1.0
 - Works without changing any Home Assistant settings. Once a minute it checks whether Home Assistant trusts the gateway: if yes, Home Assistant sees each device's own address; if not, the gateway sends no address so every request is still accepted. You no longer see "The hub is turning Wake away".
 - Finds Home Assistant's real port (8123, or 80 on hubs set up since 2026.8).

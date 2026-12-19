@@ -47,10 +47,15 @@ export function pictureSVG(kind) {
 }
 
 // The backdrop behind the main pages: the dusk picture, darkened at the top, fading into the page.
+// Wake Glow ("Aurora", WakeGlow in the app): the background color with four soft lights,
+// laid out for a 390-wide phone and scaled to the window (up to 2.2×).
 export function backdrop() {
   const el = document.createElement("div");
-  el.className = "backdrop";
+  el.className = "glow";
   el.setAttribute("aria-hidden", "true");
-  el.innerHTML = pictureSVG("dusk");
+  el.innerHTML = '<i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>';
   return el;
 }
+const scaleGlow = () => document.documentElement.style.setProperty("--glow-s", String(Math.min(Math.max(window.innerWidth / 390, 1), 2.2)));
+scaleGlow();
+window.addEventListener("resize", scaleGlow);

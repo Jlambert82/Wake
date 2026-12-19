@@ -1,10 +1,10 @@
 // Home: greeting on the photo, quick chips, scenes, pinned devices first, then anything that needs a look.
 
-import { h, icon, toast, busy, empty } from "../ui.js?v=4.3";
-import { loadAll, isOn } from "../data.js?v=4.3";
-import { discovered } from "../store.js?v=4.3";
-import { tile } from "../tiles.js?v=4.3";
-import { sceneCard } from "./scenes.js?v=4.3";
+import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.4";
+import { loadAll, isOn } from "../data.js?v=4.4";
+import { discovered } from "../store.js?v=4.4";
+import { tile } from "../tiles.js?v=4.4";
+import { sceneCard } from "./scenes.js?v=4.4";
 
 export async function home(ctx) {
   const { hub } = ctx;
@@ -15,10 +15,12 @@ export async function home(ctx) {
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const lightsOn = data.controls.filter((i) => i.domain === "light" && isOn(i.st));
   const unlocked = data.controls.filter((i) => i.domain === "lock" && i.st?.state === "unlocked");
+  // The app's plain greeting line: "Good evening. 3 lights are on."
   const line = [
-    lightsOn.length ? `${lightsOn.length} ${lightsOn.length === 1 ? "light" : "lights"} on` : "All lights off",
-    unlocked.length ? `${unlocked.length} unlocked` : null,
-  ].filter(Boolean).join(" · ");
+    `${greet}.`,
+    lightsOn.length ? `${lightsOn.length} ${lightsOn.length === 1 ? "light is" : "lights are"} on.` : "All lights are off.",
+    unlocked.length ? `${unlocked.length} ${unlocked.length === 1 ? "lock is" : "locks are"} unlocked.` : null,
+  ].filter(Boolean).join(" ");
 
   const allOff = h("button", { class: "chip" }, icon("power", 16), "All lights off");
   allOff.addEventListener("click", async () => {
@@ -40,22 +42,53 @@ export async function home(ctx) {
   const scenes = data.states.filter((s) => s.entity_id.startsWith("scene.")).slice(0, 6);
   const pinned = data.controls.filter((i) => i.pinned);
 
+  // Title row like the app: home name and greeting on the left, Wake on the right (tap: Settings).
   return [
-    h("div", { class: "photo-title" },
-      h("span", { class: "caps" }, hm.config.location_name || "Home"),
-      h("h1", {}, greet),
-      h("p", {}, line)),
+    h("div", { class: "photo-title home-title" },
+      h("div", { class: "grow" }, h("h1", {}, hm.config.location_name || "Home"), h("p", {}, line)),
+      h("a", { class: "wake-spot", href: "#/settings", "aria-label": "Settings" }, wakeLogo(66))),
     chips,
     scenes.length ? [
       h("span", { class: "caps section-label" }, "Scenes"),
-      h("div", { class: "grid" }, scenes.map((s) => sceneCard(hub, s))),
+      h("div", { class: "scene-row" }, scenes.map((s) => sceneCard(hub, s))),
     ] : null,
     h("span", { class: "caps section-label" }, "Pinned"),
     pinned.length
-      ? h("div", { class: "grid" }, pinned.map((i) => tile(hub, i, { room: data.areaName(i.area) })))
+      ? h("div", { class: "grid tiles" }, pinned.map((i) => tile(hub, i)))
       : h("div", { class: "card center-card" },
         h("p", { class: "muted" }, "Pin the devices you use most and they show here, and first on the Wake app's Home."),
         h("a", { class: "btn primary", href: "#/devices" }, "Choose devices")),
     !data.controls.length ? empty("bulb", "No devices yet", "Add your first switch, light or speaker.", h("a", { class: "btn primary", href: "#/settings/add" }, "Add device")) : null,
+  ];
+}
+
+// Activity: what happened in the home in the last day, newest first (the app's clock button).
+export async function activity(ctx) {
+  const { hub } = ctx;
+  const start = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  let entries = [];
+  try { entries = await hub.rest("GET", `/api/logbook/${encodeURIComponent(start)}`); } catch (_) { entries = []; }
+  entries = (Array.isArray(entries) ? entries : []).filter((e) => e.name && e.message).reverse().slice(0, 150);
+  const day = (t) => {
+    const d = new Date(t); const today = new Date();
+    const y = new Date(); y.setDate(today.getDate() - 1);
+    return d.toDateString() === today.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+  };
+  const groups = [];
+  for (const e of entries) {
+    const label = day(e.when);
+    if (!groups.length || groups[groups.length - 1][0] !== label) groups.push([label, []]);
+    groups[groups.length - 1][1].push(e);
+  }
+  const domainIcon = { light: "bulb", switch: "toggle", lock: "lock", cover: "shade", media_player: "speaker", climate: "thermo", fan: "fan", person: "users", binary_sensor: "sensor", automation: "bolt", script: "bolt", scene: "sparkles", camera: "camera" };
+  return [
+    h("div", { class: "photo-title" }, h("h1", {}, "Activity"), h("p", {}, "What happened at home in the last day.")),
+    groups.length ? groups.map(([label, list]) => [
+      h("span", { class: "caps section-label" }, label),
+      h("section", { class: "card" }, h("div", { class: "list" }, list.map((e) => h("div", { class: "row" },
+        h("span", { class: "kind-ic" }, icon(domainIcon[(e.entity_id || "").split(".")[0]] || "device", 18)),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, `${e.name} ${e.message}`),
+          h("span", { class: "row-sub" }, new Date(e.when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })))))))
+    ]) : empty("clock", "Nothing yet today", "When lights, locks and other devices change, it shows here."),
   ];
 }

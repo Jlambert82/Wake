@@ -36,6 +36,13 @@ export function clear(el, ...children) {
 // Outline icons drawn on a 24px grid (Tabler-style, MIT licensed shapes).
 const PATHS = {
   home: "M5 12H3l9-9 9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6",
+  // The app's bottom bar: house, rooms grid, plug, sparkle; and the clock for Activity
+  tabhome: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  grid: "M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z",
+  tabplug: "M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4",
+  tabscenes: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  note: "M9 18V5l12-2v13M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   plus: "M12 5v14M5 12h14",
   bulb: "M3 12h1m8-9v1m8 8h1M5.6 5.6l.7.7m12.1-.7-.7.7M9 16a5 5 0 1 1 6 0 3.5 3.5 0 0 0-1 3 2 2 0 0 1-4 0 3.5 3.5 0 0 0-1-3M9.7 17h4.6",
   door: "M14 12v.01M3 21h18M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16",
@@ -93,6 +100,25 @@ const PATHS = {
   reset: "M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4",
   cloud: "M6.66 18.6C4.1 18.6 2 16.6 2 14.12c0-2.47 2.1-4.47 4.66-4.47.39-1.76 1.79-3.2 3.67-3.77 1.88-.57 3.96-.18 5.44 1 1.48 1.2 2.13 3.03 1.73 4.78h.99c1.93 0 3.5 1.56 3.5 3.48 0 1.92-1.57 3.48-3.5 3.48H6.66",
 };
+
+// Wake, the outline drop from the app (WakeMascot.swift): one blue → periwinkle → pink line.
+let wakeIds = 0;
+export function wakeLogo(width = 66, { shadow = true } = {}) {
+  const id = `wk${++wakeIds}`;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 120 118");
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", Math.round(width * 118 / 120));
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("wake-logo");
+  if (shadow) svg.style.filter = "drop-shadow(0 6px 12px rgba(142,134,236,0.35))";
+  svg.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="26" y1="6" x2="94" y2="120">`
+    + `<stop offset="0" stop-color="#3A8FD9"/><stop offset=".5" stop-color="#8E86EC"/><stop offset="1" stop-color="#F26FAE"/></linearGradient></defs>`
+    + `<g transform="translate(10,2)"><path d="M60 17C63 36 84 53 84 76C84 97 69 108 50 108C31 108 16 97 16 76C16 54 39 39 51.5 24C54 21 55 18 56 15Q58 10.5 60 17Z" fill="none" stroke="url(#${id})" stroke-width="7" stroke-linejoin="round"/>`
+    + `<circle cx="42" cy="77" r="5" fill="url(#${id})"/><circle cx="58" cy="77" r="5" fill="url(#${id})"/>`
+    + `<path d="M45.5 88.5Q50 91.5 54.5 88.5" fill="none" stroke="url(#${id})" stroke-width="5" stroke-linecap="round"/></g>`;
+  return svg;
+}
 
 export function icon(name, size = 20) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
