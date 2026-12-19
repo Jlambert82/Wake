@@ -1,6 +1,7 @@
 // Settings pages kept from earlier: updates and the lights check.
 
 import { h, icon, field, busy, toast, setError, clear } from "../ui.js?v=4.4";
+import { supervisor } from "./admin.js?v=4.4";
 import { VERSION } from "../store.js?v=4.4";
 import { loadAll, domainOf } from "../data.js?v=4.4";
 import { loadEntities, domainOfId } from "../states.js?v=4.4";
@@ -10,9 +11,18 @@ export async function updatesPage(ctx) {
   const ents = await loadEntities(ctx.hub);
   const updates = ents.states.filter((st) => domainOfId(st.entity_id) === "update").sort((a, b) => (b.state === "on") - (a.state === "on"));
   const avail = updates.filter((u) => u.state === "on");
+  // "Check for updates": asks the add-on sources and every device for their newest versions.
+  const check = h("button", { class: "btn" }, icon("reset", 16), "Check for updates");
+  check.addEventListener("click", async () => {
+    busy(check, true, "Checking…");
+    await supervisor(ctx.hub)("/store/reload", "post").catch(() => null);
+    const ids = updates.map((u) => u.entity_id);
+    if (ids.length) await ctx.hub.ws("call_service", { domain: "homeassistant", service: "update_entity", service_data: { entity_id: ids } }).catch(() => null);
+    toast("Checked for updates"); ctx.refresh();
+  });
   return [
     h("div", { class: "detail-head" }, h("div", { class: "grow" }, h("h1", {}, "Updates"),
-      h("p", { class: "muted" }, avail.length ? `${avail.length} available. Devices may restart while they update.` : "Everything is up to date."))),
+      h("p", { class: "muted" }, avail.length ? `${avail.length} available. Devices may restart while they update.` : "Everything is up to date.")), check),
     updates.length ? h("section", { class: "card" }, h("div", { class: "list" }, updates.map((st) =>
       entityRow(ctx.hub, { reg: ents.regOf.get(st.entity_id), st, label: st.attributes?.friendly_name })))) : null,
   ];

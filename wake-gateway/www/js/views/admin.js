@@ -462,18 +462,47 @@ async function dashboards(ctx) {
 
 async function addons(ctx) {
   const { hub } = ctx;
-  const sup = (endpoint, method = "get") => hub.ws("supervisor/api", { endpoint, method });
+  const sup = supervisor(hub);
   const res = await sup("/addons").catch(() => null);
   if (!res) return [head("Add-ons", "Extra apps that run on the hub."), note("Add-ons need Home Assistant OS. This hub runs Home Assistant without them.")];
-  const list = (res.addons || []).sort((a, b) => a.name.localeCompare(b.name));
+  const list = (res.addons || []).sort((a, b) => (b.update_available - a.update_available) || a.name.localeCompare(b.name));
+  const waiting = list.filter((a) => a.update_available);
   const store = h("button", { class: "btn primary" }, icon("plus", 16), "Add-on store");
   store.addEventListener("click", () => addonStore(ctx, sup));
+  const check = h("button", { class: "btn" }, icon("reset", 16), "Check for updates");
+  check.addEventListener("click", async () => {
+    busy(check, true, "Checking…");
+    try { await sup("/store/reload", "post"); toast("Checked for updates"); ctx.refresh(); } catch (e) { busy(check, false); toast(e.message, "error"); }
+  });
+  const updateBtn = (a, label = "Update") => {
+    const u = h("button", { class: "btn primary small" }, label);
+    u.addEventListener("click", () => updateAddon(ctx, sup, a, u));
+    return u;
+  };
+  let updateAll = null;
+  if (waiting.length > 1) {
+    updateAll = h("button", { class: "btn primary small" }, "Update all");
+    updateAll.addEventListener("click", async () => {
+      busy(updateAll, true, "Updating…");
+      // Wake Gateway last: updating it restarts the connection this page uses.
+      for (const a of [...waiting].sort((x, y) => isGateway(x) - isGateway(y))) {
+        if (isGateway(a)) return updateAddon(ctx, sup, a, updateAll);
+        try { await sup(`/store/addons/${a.slug}/update`, "post"); } catch (e) { busy(updateAll, false); toast(`${a.name}: ${e.message}`, "error"); return; }
+      }
+      toast("Everything is up to date"); ctx.refresh();
+    });
+  }
   return [
-    head("Add-ons", "Extra apps that run on the hub, like file sharing or Zigbee2MQTT.", store),
+    head("Add-ons", "Extra apps that run on the hub, like file sharing or Zigbee2MQTT.", h("div", { class: "actions start" }, check, store)),
+    waiting.length ? card(null, h("div", { class: "list" }, h("div", { class: "row" },
+      h("span", { class: "kind-ic", style: { color: "var(--accent)" } }, icon("download", 18)),
+      h("span", { class: "row-main" }, h("span", { class: "row-title" }, `${waiting.length} ${waiting.length === 1 ? "update" : "updates"} ready`),
+        h("span", { class: "row-sub" }, waiting.map((a) => `${a.name} ${a.version_latest || ""}`.trim()).join(" · "))),
+      updateAll || updateBtn(waiting[0])))) : null,
     card(null, h("div", { class: "list" }, list.map((a) => {
       const running = a.state === "started";
-      const b = h("button", { class: "btn small" }, running ? "Stop" : "Start");
-      b.addEventListener("click", async () => {
+      const b = a.update_available ? updateBtn(a) : h("button", { class: "btn small" }, running ? "Stop" : "Start");
+      if (!a.update_available) b.addEventListener("click", async () => {
         if (running && !(await confirmSheet(`Stop ${a.name}?`, "Anything that depends on it stops working until you start it again.", "Stop"))) return;
         busy(b, true);
         try { await sup(`/addons/${a.slug}/${running ? "stop" : "start"}`, "post"); toast(running ? "Stopped" : "Started"); ctx.refresh(); }
@@ -488,19 +517,55 @@ async function addons(ctx) {
           busy(btn, true);
           try { await sup(endpoint, "post"); toast(done); s.close(); ctx.refresh(); } catch (err) { busy(btn, false); toast(err.message, "error"); }
         } }, label);
+        const upd = h("button", { class: "btn primary" }, `Update to ${a.version_latest}`);
+        upd.addEventListener("click", () => { s.close(); updateAddon(ctx, sup, a, null); });
         s.body.append(h("p", { class: "muted" }, a.description || ""),
           h("div", { class: "actions start" },
-            a.update_available ? act(`Update to ${a.version_latest}`, `/store/addons/${a.slug}/update`, "Updated") : null,
+            a.update_available ? upd : null,
+            a.update_available ? act(running ? "Stop" : "Start", `/addons/${a.slug}/${running ? "stop" : "start"}`, running ? "Stopped" : "Started") : null,
             act("Restart", `/addons/${a.slug}/restart`, "Restarted"),
             act("Uninstall", `/addons/${a.slug}/uninstall`, "Uninstalled", true),
             haLink(hub, `/hassio/addon/${a.slug}/config`, "Its settings")));
       });
       return h("div", { class: "row" }, h("span", { class: "kind-ic" }, icon("puzzle", 18)),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name),
-          h("span", { class: "row-sub" }, [running ? "Running" : "Stopped", a.version, a.update_available ? "Update available" : null].filter(Boolean).join(" · "))),
+          h("span", { class: "row-sub" }, [running ? "Running" : "Stopped", a.update_available ? `${a.version} → ${a.version_latest}` : a.version].filter(Boolean).join(" · "))),
         h("div", { class: "row-actions" }, b, more));
     }))),
   ];
+}
+
+// Supervisor calls through Home Assistant. Home Assistant gives up on these after 10 seconds
+// unless told otherwise, and installs and updates take longer, so changes wait as long as needed.
+export function supervisor(hub) {
+  return (endpoint, method = "get") => hub.ws("supervisor/api", method === "get" ? { endpoint, method } : { endpoint, method, timeout: null });
+}
+
+const isGateway = (a) => /(^|_)wake_gateway$/.test(a.slug || "");
+
+// Update one add-on. Wake Gateway is the add-on serving this page, so updating it drops the
+// connection on purpose: Wake waits for it to come back on the new version and reloads.
+async function updateAddon(ctx, sup, a, btn) {
+  if (btn) busy(btn, true, "Updating…");
+  if (!isGateway(a)) {
+    try { await sup(`/store/addons/${a.slug}/update`, "post"); toast(`${a.name} updated to ${a.version_latest}`); ctx.refresh(); }
+    catch (e) { if (btn) busy(btn, false); toast(e.message, "error"); }
+    return;
+  }
+  const s = sheet("Updating Wake");
+  s.body.append(spinner(`Installing Wake Gateway ${a.version_latest || ""}. Wake restarts and this page reloads by itself, usually within a minute.`.replace("  ", " ")));
+  try { await sup(`/store/addons/${a.slug}/update`, "post"); } catch (_) { /* the restart cuts the connection: expected */ }
+  await waitForWake();
+  location.reload();
+}
+
+export async function waitForWake() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(4000);
+  for (let i = 0; i < 60; i++) {
+    try { const r = await fetch(`${location.pathname}?up=${Date.now()}`, { cache: "no-store" }); if (r.ok) return; } catch (_) { /* still restarting */ }
+    await wait(3000);
+  }
 }
 
 // Automatic backups and their encryption key. A backup can't be restored without the key,

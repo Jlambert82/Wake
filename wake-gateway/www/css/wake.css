@@ -568,12 +568,24 @@ button.gcircle { font: inherit; }
 /* the bottom bar: Music, a capsule of four tabs (the open one shows its name), and + */
 .tabbar-wrap { display: flex !important; left: 50%; right: auto; transform: translateX(-50%); width: min(100% - 28px, 440px); bottom: 26px; gap: 8px; padding: 0; }
 .tabbar-wrap .gcircle { width: 46px; height: 46px; }
-.tabbar { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0; padding: 5px; border-radius: 28px;
+.tabbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 28px;
   background: var(--float-bg); border: 1px solid var(--float-border); box-shadow: var(--float-shadow); }
-.tab { width: 42px; min-width: 42px; height: 42px; padding: 0; gap: 7px; border-radius: 21px; color: var(--ink); opacity: .75; font-size: 10px; transition: background-color .2s, opacity .2s; }
-.tab[aria-current] { width: auto; padding: 0 15px; background: var(--tab-on); box-shadow: var(--tab-on-shadow); color: var(--ink); opacity: 1; }
-.tab span { display: none; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 600; }
+/* closed tabs share the space evenly (icon centred); the open tab is a pill as wide as its name */
+.tab { flex: 1 1 0; min-width: 36px; width: auto; height: 42px; padding: 0; gap: 7px; border-radius: 21px; color: var(--ink); opacity: .75;
+  white-space: nowrap; overflow: hidden; background: none; box-shadow: none; transition: background-color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }
+.tab svg { flex: none; }
+.tab span { display: none; font-size: 10px; line-height: 1; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 600; padding-top: 1px; }
+.tab[aria-current] { flex: 0 0 auto; padding: 0 15px; background: var(--tab-on); box-shadow: var(--tab-on-shadow); color: var(--ink); opacity: 1; }
 .tab[aria-current] span { display: inline; }
+.tab:not([aria-current]):hover { opacity: 1; }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* small phones (iPhone SE and narrower): no room for names, the open tab is a wider pill */
+@media (max-width: 374px) {
+  .tabbar-wrap { width: calc(100% - 20px); gap: 6px; }
+  .tabbar-wrap .gcircle { width: 42px; height: 42px; }
+  .tab[aria-current] { flex: 0 0 58px; padding: 0; }
+  .tab[aria-current] span { display: none; }
+}
 body.mode-settings .tabbar-wrap { display: none !important; }
 @media (max-width: 899px) { body.mode-settings .tabbar-wrap { display: flex !important; } }
 
