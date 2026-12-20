@@ -1,10 +1,10 @@
 /* DM Sans, bundled like the app's (Open Font License, fonts/DM-Sans-OFL.txt).
    One variable file with weight and optical size, so big titles get the display cut. */
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.4.2) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.4.2) format("woff2");
+  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.4.3) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.4.3) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.4.2) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.4.2) format("woff2");
+  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.4.3) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.4.3) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* Wake setup — the Wake app's look (Theme.swift, Glass.swift):
@@ -613,3 +613,55 @@ body.mode-settings .tabbar-wrap { display: none !important; }
 
 /* room cubes and device boxes share the tile surface */
 .cube, .countbox { background: var(--tile-bg); border: 1px solid var(--tile-border); box-shadow: var(--tile-shadow); }
+
+
+/* ---------- 4.4.3: Settings › Updates ---------- */
+.upd-status { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; margin: 4px 0 6px;
+  background: var(--tile-bg); border: 1px solid var(--tile-border); box-shadow: var(--tile-shadow); }
+.upd-status div { display: flex; flex-direction: column; gap: 2px; }
+.upd-status strong { font-size: 17px; font-weight: 600; }
+.upd-status span { color: var(--secondary); font-size: 14px; }
+.upd-status.ok > svg { flex: none; width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: #30D158; color: #fff; box-sizing: border-box; }
+.upd-status .dot { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--wake); position: relative; }
+.upd-status .dot::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: #fff; }
+.upd-list { display: grid; gap: 12px; }
+.upd-card { padding: 16px 18px; display: grid; gap: 10px; margin: 0; }
+.upd-card.is-wake { border-color: rgba(142, 134, 236, .45); }
+.upd-top { display: flex; align-items: center; gap: 14px; }
+.upd-top .grow { min-width: 0; flex: 1; }
+.upd-ic { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--fill, rgba(127,127,127,.14)); color: var(--ink); }
+.upd-ic.wake { background: rgba(142, 134, 236, .16); }
+.row .upd-ic { width: 36px; height: 36px; }
+.upd-name { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upd-ver { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.upd-pill { font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.upd-pill.new { background: rgba(62, 139, 255, .16); color: #3E8BFF; }
+.upd-pill.busy { background: rgba(255, 159, 10, .18); color: #FF9F0A; }
+.upd-pill.ok { background: rgba(48, 209, 88, .14); color: #30D158; }
+.upd-summary { margin: 0; color: var(--secondary); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.upd-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.upd-links .grow { flex: 1; }
+.upd-links .linkish, .upd-error .linkish { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--accent); font-weight: 500; }
+.upd-links .linkish:last-child { color: var(--secondary); }
+.upd-links .check { margin: 0; column-gap: 8px; font-size: 14px; }
+.upd-links .check input { width: 18px; height: 18px; }
+.upd-bar { height: 6px; border-radius: 3px; background: rgba(127,127,127,.18); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; border-radius: 3px; background: var(--wake); transition: width .5s; }
+.upd-bar i.indet { animation: updslide 1.4s ease-in-out infinite; }
+@keyframes updslide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.upd-error { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: rgba(255, 69, 58, .12); color: #FF453A; font-size: 14px; }
+.upd-error span { flex: 1; min-width: 12em; }
+.upd-current > summary { list-style: none; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.upd-current > summary::-webkit-details-marker { display: none; }
+.upd-current > summary svg { transform: rotate(90deg); transition: transform .2s; color: var(--secondary); margin-top: 12px; }
+.upd-current[open] > summary svg { transform: rotate(-90deg); }
+.notes h3 { font-size: 15px; margin: 18px 0 6px; }
+.notes h3:first-child { margin-top: 4px; }
+.notes ul { margin: 0 0 8px; padding-left: 20px; }
+.notes li { margin: 3px 0; }
+.notes li.sub { margin-left: 18px; list-style: circle; }
+.notes p { margin: 6px 0; }
+.notes code { font-size: 13px; padding: 1px 5px; border-radius: 6px; background: rgba(127,127,127,.16); }
+.muted.small { font-size: 13px; margin: 0; }
+.row .linkish { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--accent); font-weight: 500; font-size: 14px; white-space: nowrap; }
+@media (max-width: 899px) { body.mode-settings main { padding-bottom: 140px; } }

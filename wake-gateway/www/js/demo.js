@@ -198,6 +198,15 @@ export class DemoHub {
         const c = { id: uid("cred"), ...d }; this._appCreds.push(c); return c;
       }
       case "call_service": this._service(d.domain, d.service, d.service_data || {}); return { context: {} };
+      case "update/release_notes": return DEMO_UPDATES[d.entity_id]?.notes || null;
+      case "history/history_during_period": {
+        const out = {};
+        const day = 86400;
+        const t = Date.now() / 1000;
+        const hist = { "update.wake_gateway_update": [["1.1.2", 9 * day], ["1.1.3", 2 * day]], "update.island_pendants_firmware": [["1.4.0", 25 * day], ["1.4.2", 12 * day]] };
+        for (const id of d.entity_ids || []) if (hist[id]) out[id] = hist[id].map(([v, ago]) => ({ s: "off", a: { installed_version: v }, lu: t - ago }));
+        return out;
+      }
       case "integration/descriptions": return { core: { integration: DESCRIPTIONS }, custom: { integration: {} } };
       case "frontend/get_translations": return { resources: STRINGS };
       case "unsubscribe_events": return null;
@@ -562,8 +571,13 @@ export class DemoHub {
       }
       case "number": st = "80"; attributes = { min: 0, max: 100, step: 1, unit_of_measurement: "%" }; break;
       case "select": st = "Fast"; attributes = { options: ["Fast", "Medium", "Slow"] }; break;
-      case "update": st = e.entity_id.includes("ceiling") || e.entity_id.includes("porch") ? "on" : "off";
-        attributes = { installed_version: "1.4.2", latest_version: st === "on" ? "1.5.0" : "1.4.2", title: "Firmware", release_url: null }; break;
+      case "update": {
+        const u = DEMO_UPDATES[e.entity_id] || { from: "1.4.2", to: "1.4.2", features: 1 };
+        st = u.from !== u.to && !u.skipped ? "on" : "off";
+        attributes = { installed_version: u.from, latest_version: u.to, skipped_version: u.skipped ? u.to : null, title: u.title || null,
+          release_summary: u.summary || null, release_url: u.url || null, supported_features: u.features, in_progress: false, update_percentage: null };
+        break;
+      }
       case "button": st = "unknown"; break;
       case "scene": st = "unknown"; break;
       case "script": st = "off"; attributes = { last_triggered: now, mode: "single" }; break;
@@ -599,7 +613,21 @@ export class DemoHub {
       else if (service === "close_cover") set("closed", { current_position: 0 });
       else if (service === "media_pause") set("paused");
       else if (service === "media_play") set("playing");
-      else if (service === "install") set("off", { installed_version: cur.attributes.latest_version });
+      else if (service === "install" && domain === "update") {
+        const feats = cur.attributes.supported_features || 0;
+        if (!(feats & 4)) { set("off", { installed_version: cur.attributes.latest_version }); continue; }
+        let pct = 0;
+        set("on", { in_progress: true, update_percentage: 0 });
+        const tick = () => {
+          const now = this._states.get(id);
+          pct += 34;
+          if (pct >= 100) this._states.set(id, { ...now, state: "off", attributes: { ...now.attributes, in_progress: false, update_percentage: null, installed_version: now.attributes.latest_version } });
+          else { this._states.set(id, { ...now, attributes: { ...now.attributes, update_percentage: pct } }); setTimeout(tick, 1200); }
+        };
+        setTimeout(tick, 1200);
+      }
+      else if (service === "skip") set("off", { skipped_version: cur.attributes.latest_version });
+      else if (service === "clear_skipped") set(cur.attributes.installed_version !== cur.attributes.latest_version ? "on" : "off", { skipped_version: null });
       else if (service === "toggle") set(cur.state === "on" ? "off" : "on");
       else if (service === "set_temperature") set(cur.state, { temperature: data.temperature });
       else if (service === "set_hvac_mode") set(data.hvac_mode);
@@ -674,6 +702,9 @@ function enrich(state) {
     extra("update", "porch_light_firmware", "d7", "shelly", null, "Firmware", "config"),
     extra("number", "ceiling_lights_led_brightness", "d1", "lutron_caseta", null, "Status light brightness", "config"),
     extra("update", "ceiling_lights_firmware", "d1", "lutron_caseta", null, "Firmware", "config"),
+    { ...extra("update", "wake_gateway_update", null, "hassio", null, null), name: "Wake Gateway Update", unique_id: "wake_gateway_version_latest" },
+    { ...extra("update", "home_assistant_core_update", null, "hassio", null, null), name: "Home Assistant Core Update", unique_id: "home_assistant_core_version_latest" },
+    { ...extra("update", "samba_share_update", null, "hassio", null, null), name: "Samba share Update", unique_id: "core_samba_version_latest" },
     extra("sensor", "thermostat_humidity", "d5", "ecobee", "humidity", "Humidity"),
     extra("sensor", "thermostat_temperature", "d5", "ecobee", "temperature", "Temperature"),
     extra("sensor", "front_door_battery", "d4", "august", "battery", "Battery"),
@@ -859,4 +890,16 @@ const STRINGS = {
   "component.decora_wifi.config.step.user.description": "Use the email and password from the My Leviton app.",
   "component.decora_wifi.config.step.user.data.username": "Email",
   "component.decora_wifi.config.step.user.data.password": "Password",
+};
+
+// Updates the demo hub offers (Settings › Updates).
+const DEMO_UPDATES = {
+  "update.wake_gateway_update": { from: "1.1.3", to: "1.1.4", features: 29, summary: "A clearer Updates page: what's new before you install, progress, and update history.",
+    notes: "## 1.1.4\n- Wake website 4.4.3: a clearer Updates page.\n  - **What's new** before you install.\n  - Progress while it installs, and **Show log** if it fails.\n  - Skip a version, back up first, and see your update history.\n\n## 1.1.3\n- Only Music Assistant speakers under Music.\n\n## 1.1.2\n- Tidier bottom bar." },
+  "update.home_assistant_core_update": { from: "2026.12.1", to: "2026.12.3", features: 29, summary: "Bug fixes for Matter, Z-Wave and the energy dashboard.",
+    url: "https://www.home-assistant.io/blog/", notes: "## 2026.12.3\n- Fix Matter devices showing as unavailable after a restart.\n- Fix Z-Wave locks not reporting their state.\n\n## 2026.12.2\n- Fix the energy dashboard for solar with batteries." },
+  "update.samba_share_update": { from: "12.3.2", to: "12.4.0", features: 25, notes: "## 12.4.0\n- Faster file listing on large folders.\n- Updates the base image." },
+  "update.ceiling_lights_firmware": { from: "1.4.2", to: "1.5.0", features: 5, title: "Lutron firmware", summary: "Smoother dimming at low brightness." },
+  "update.porch_light_firmware": { from: "1.4.2", to: "1.5.0", features: 1, skipped: true },
+  "update.island_pendants_firmware": { from: "1.4.2", to: "1.4.2", features: 1 },
 };

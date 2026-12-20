@@ -1,6 +1,6 @@
 // Wake setup — shared data helpers built on Home Assistant's registries.
 
-export const VERSION = "4.4.2";
+export const VERSION = "4.4.3";
 
 export async function loadHome(hub) {
   const [labels, areas, floors, devices, entries, config] = await Promise.all([
