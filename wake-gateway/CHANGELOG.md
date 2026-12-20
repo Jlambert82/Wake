@@ -1,3 +1,9 @@
+## 1.1.3
+- Wake website 4.4.2: no more double speakers.
+  - Music Assistant makes its own player for each speaker, next to the one from the speaker's brand (Sonos, Google Cast, AirPlay…). So if your home has Music Assistant, only its players show under Music.
+  - TVs still show under Video.
+  - To bring back a left-out speaker, open its settings: "Shows in Wake as" says "Not shown: Music Assistant has this speaker", and you can pick Music there.
+
 ## 1.1.2
 - Wake website 4.4.1. These fixes were meant to ship in 1.1.1, but GitHub merged it a moment too early and left them out:
   - The bottom bar is tidier: closed tabs are evenly spaced, the open tab's name always fits inside its pill, and on small phones it shows only the icon.

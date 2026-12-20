@@ -1,10 +1,10 @@
 // Integrations: every brand, bridge and account linked to the hub, and everything each one brought in.
 
-import { h, clear, icon, toast, busy, confirmSheet, kindIcon, caps, empty } from "../ui.js?v=4.4.1";
-import { loadHome, deviceName, integrationNames, SERVICES } from "../store.js?v=4.4.1";
-import { loadEntities, kindKey, isOn, domainOfId } from "../states.js?v=4.4.1";
-import { entityRow } from "../rows.js?v=4.4.1";
-import { openFlow } from "../flow.js?v=4.4.1";
+import { h, clear, icon, toast, busy, confirmSheet, kindIcon, caps, empty } from "../ui.js?v=4.4.2";
+import { loadHome, deviceName, integrationNames, SERVICES } from "../store.js?v=4.4.2";
+import { loadEntities, kindKey, isOn, domainOfId } from "../states.js?v=4.4.2";
+import { entityRow } from "../rows.js?v=4.4.2";
+import { openFlow } from "../flow.js?v=4.4.2";
 
 const STATE = {
   loaded: ["Connected", "ok"],
