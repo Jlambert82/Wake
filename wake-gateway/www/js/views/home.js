@@ -1,10 +1,10 @@
 // Home: greeting on the photo, quick chips, scenes, pinned devices first, then anything that needs a look.
 
-import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.4.2";
-import { loadAll, isOn } from "../data.js?v=4.4.2";
-import { discovered } from "../store.js?v=4.4.2";
-import { tile } from "../tiles.js?v=4.4.2";
-import { sceneCard } from "./scenes.js?v=4.4.2";
+import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.4.3";
+import { loadAll, isOn } from "../data.js?v=4.4.3";
+import { discovered } from "../store.js?v=4.4.3";
+import { tile } from "../tiles.js?v=4.4.3";
+import { sceneCard } from "./scenes.js?v=4.4.3";
 
 export async function home(ctx) {
   const { hub } = ctx;
@@ -36,7 +36,7 @@ export async function home(ctx) {
     found.length ? h("a", { class: "chip", href: "#/settings/add" }, icon("radar", 16), `Found nearby · ${found.length}`) : null,
     noRoom.length ? h("a", { class: "chip", href: "#/devices/noroom" }, icon("door", 16), `Not in a room · ${noRoom.length}`) : null,
     broken.length ? h("a", { class: "chip", href: "#/settings/integrations" }, icon("alert", 16), `Needs a look · ${broken.length}`) : null,
-    updates.length ? h("a", { class: "chip", href: "#/settings/updates" }, icon("download", 16), `${updates.length === 1 ? "Update" : "Updates"} ready · ${updates.length}`) : null,
+    updates.length ? h("a", { class: "chip", href: "#/settings/updates" }, icon("download", 16), updates.length === 1 ? "1 update available" : `${updates.length} updates available`) : null,
     h("a", { class: "chip", href: "#/settings/add" }, icon("plus", 16), "Add device"));
 
   const scenes = data.states.filter((s) => s.entity_id.startsWith("scene.")).slice(0, 6);

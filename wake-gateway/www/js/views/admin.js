@@ -1,13 +1,13 @@
 // Wake setup — the Settings area. Everything Home Assistant's own Settings has, in plain words.
 // The Wake app part (Home, Rooms, Devices, Scenes) stays for using the home; this part is for setting it up.
 
-import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.4.2";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.2";
-import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.4.2";
-import { circle, displayState } from "../tiles.js?v=4.4.2";
-import { formatState } from "../states.js?v=4.4.2";
+import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.4.3";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.3";
+import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.4.3";
+import { circle, displayState } from "../tiles.js?v=4.4.3";
+import { formatState } from "../states.js?v=4.4.3";
 
-import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.4.2";
+import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.4.3";
 // ---------- small building blocks ----------
 
 export function head(title, desc, ...actions) {
@@ -785,19 +785,24 @@ async function logs(ctx) {
 }
 
 // The hub's complete log (Home Assistant OS only), newest at the bottom.
-async function fullLog(hub) {
-  const s = sheet("Full log", { wide: true });
+function fullLog(hub) {
+  return logSheet(hub, "Full log", ["/api/hassio/core/logs/latest?lines=500", "/api/hassio/core/logs"]);
+}
+
+// A log from the Supervisor in a sheet you can search and copy. Tries each path in turn.
+export async function logSheet(hub, title, paths) {
+  const s = sheet(title, { wide: true });
   s.body.append(spinner("Loading…"));
   let text = "";
   try {
     if (hub.demo) throw new Error("demo");
     const auth = { Authorization: `Bearer ${await hub.accessToken()}`, Accept: "text/plain" };
-    let res = await fetch(`${hub.base}/api/hassio/core/logs/latest?lines=500`, { headers: auth });
-    if (!res.ok) res = await fetch(`${hub.base}/api/hassio/core/logs`, { headers: auth });
-    if (!res.ok) throw new Error();
+    let res = null;
+    for (const p of paths) { res = await fetch(`${hub.base}${p}`, { headers: auth }); if (res.ok) break; }
+    if (!res || !res.ok) throw new Error();
     text = (await res.text()).replace(/\x1b\[[0-9;]*m/g, "");
   } catch (_) {
-    clear(s.body, note(hub.demo ? "The demo hub has no full log." : "This hub doesn't offer its full log here."));
+    clear(s.body, note(hub.demo ? "The demo hub has no logs." : "This hub doesn't offer this log here."));
     return;
   }
   const pre = h("pre", { class: "report", style: { maxHeight: "60vh", overflow: "auto" } });

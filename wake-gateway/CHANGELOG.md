@@ -1,3 +1,16 @@
+## 1.1.4
+- Wake website 4.4.3: a clearer Updates page (Settings › Updates).
+  - At the top: "3 updates available" and what they are, or "Everything is up to date" and when it last checked.
+  - **One card per update:**
+    - an "Update available" tag, your version → the new one, and a short summary
+    - **What's new** shows the release notes before you install. For add-ons like Wake, it shows only what changed since your version.
+    - **Back up first** (on for Home Assistant and Wake), **Show log**, and **Skip this version**
+  - **While installing:** the card shows "Updating" and a progress bar. If an update fails, the card keeps the reason with a Show log button.
+  - **Update all** runs in a safe order: devices, then add-ons, then Home Assistant, with Wake last.
+  - **Skipped** versions can be undone. Everything current is listed under **Up to date**.
+  - **Update history** shows what was updated in the last 30 days, and from which version.
+  - Home's chip now says "3 updates available".
+
 ## 1.1.3
 - Wake website 4.4.2: no more double speakers.
   - Music Assistant makes its own player for each speaker, next to the one from the speaker's brand (Sonos, Google Cast, AirPlay…). So if your home has Music Assistant, only its players show under Music.
