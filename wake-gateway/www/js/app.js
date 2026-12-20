@@ -1,25 +1,25 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.4.1";
-import { DemoHub } from "./demo.js?v=4.4.1";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4.1";
-import { logo } from "./brand.js?v=4.4.1";
-import { welcome } from "./views/welcome.js?v=4.4.1";
-import { login } from "./views/login.js?v=4.4.1";
-import { home, activity } from "./views/home.js?v=4.4.1";
-import { addDevice } from "./views/add.js?v=4.4.1";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4.1";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4.1";
-import { people } from "./views/people.js?v=4.4.1";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.4.1";
-import { devicePage } from "./views/device.js?v=4.4.1";
-import { entityPage } from "./views/entity.js?v=4.4.1";
-import { scenes } from "./views/scenes.js?v=4.4.1";
-import { updatesPage, checkPage } from "./views/settings.js?v=4.4.1";
-import { sections, landing } from "./views/admin.js?v=4.4.1";
-import { security } from "./views/security.js?v=4.4.1";
-import { routineEditor } from "./views/routine.js?v=4.4.1";
-import { backdrop } from "./art.js?v=4.4.1";
+import { Hub } from "./ha.js?v=4.4.2";
+import { DemoHub } from "./demo.js?v=4.4.2";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4.2";
+import { logo } from "./brand.js?v=4.4.2";
+import { welcome } from "./views/welcome.js?v=4.4.2";
+import { login } from "./views/login.js?v=4.4.2";
+import { home, activity } from "./views/home.js?v=4.4.2";
+import { addDevice } from "./views/add.js?v=4.4.2";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4.2";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4.2";
+import { people } from "./views/people.js?v=4.4.2";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.4.2";
+import { devicePage } from "./views/device.js?v=4.4.2";
+import { entityPage } from "./views/entity.js?v=4.4.2";
+import { scenes } from "./views/scenes.js?v=4.4.2";
+import { updatesPage, checkPage } from "./views/settings.js?v=4.4.2";
+import { sections, landing } from "./views/admin.js?v=4.4.2";
+import { security } from "./views/security.js?v=4.4.2";
+import { routineEditor } from "./views/routine.js?v=4.4.2";
+import { backdrop } from "./art.js?v=4.4.2";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);

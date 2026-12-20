@@ -1,10 +1,10 @@
 // Devices: boxes by type (like the app), each opening its tiles. Plus not-in-a-room, sensors,
 // hidden things and every piece of hardware Home Assistant knows.
 
-import { h, clear, icon, toast, empty, select, busy } from "../ui.js?v=4.4.1";
-import { loadAll, GROUPS, groupById, isOn, setVisible } from "../data.js?v=4.4.1";
-import { deviceName } from "../store.js?v=4.4.1";
-import { tile, countBox, circle, displayState, entityHref } from "../tiles.js?v=4.4.1";
+import { h, clear, icon, toast, empty, select, busy } from "../ui.js?v=4.4.2";
+import { loadAll, GROUPS, groupById, isOn, setVisible } from "../data.js?v=4.4.2";
+import { deviceName } from "../store.js?v=4.4.2";
+import { tile, countBox, circle, displayState, entityHref } from "../tiles.js?v=4.4.2";
 
 export async function devices(ctx) {
   const data = await loadAll(ctx.hub);

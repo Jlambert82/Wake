@@ -1,6 +1,6 @@
 // People: household logins (Home Assistant users plus a person for each).
 
-import { h, icon, sheet, field, busy, toast, confirmSheet, setError } from "../ui.js?v=4.4.1";
+import { h, icon, sheet, field, busy, toast, confirmSheet, setError } from "../ui.js?v=4.4.2";
 
 const ADMIN = "system-admin";
 const MEMBER = "system-users";

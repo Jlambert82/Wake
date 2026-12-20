@@ -785,6 +785,7 @@ function seed(fresh) {
       { ...entity("lock", "front_door", "d4", "august", null), labels: ["wake_pinned"] },
       entity("climate", "thermostat", "d5", "ecobee", null),
       entity("media_player", "living_room_speaker", "d6", "sonos", null),
+      entity("media_player", "living_room_speaker_2", "d6", "music_assistant", null),
       entity("switch", "porch_light", "d7", "shelly", null),
       entity("light", "bedside_lamp", "d8", "zha", null),
       { ...entity("sensor", "zigbee_coordinator_temp", "d9", "zha", "temperature"), entity_category: "diagnostic" },

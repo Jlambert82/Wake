@@ -1,11 +1,11 @@
 // Settings pages kept from earlier: updates and the lights check.
 
-import { h, icon, field, busy, toast, setError, clear } from "../ui.js?v=4.4.1";
-import { supervisor } from "./admin.js?v=4.4.1";
-import { VERSION } from "../store.js?v=4.4.1";
-import { loadAll, domainOf } from "../data.js?v=4.4.1";
-import { loadEntities, domainOfId } from "../states.js?v=4.4.1";
-import { entityRow } from "../rows.js?v=4.4.1";
+import { h, icon, field, busy, toast, setError, clear } from "../ui.js?v=4.4.2";
+import { supervisor } from "./admin.js?v=4.4.2";
+import { VERSION } from "../store.js?v=4.4.2";
+import { loadAll, domainOf } from "../data.js?v=4.4.2";
+import { loadEntities, domainOfId } from "../states.js?v=4.4.2";
+import { entityRow } from "../rows.js?v=4.4.2";
 
 export async function updatesPage(ctx) {
   const ents = await loadEntities(ctx.hub);

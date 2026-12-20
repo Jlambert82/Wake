@@ -1,7 +1,7 @@
 // Wake setup — the same rules the Wake iPhone app uses (HAClient.swift, TabScreens.swift):
 // what's listed, which group a device is in, and the "Wake: …" labels shared through Home Assistant.
 
-import { loadHome, deviceName } from "./store.js?v=4.4.1";
+import { loadHome, deviceName } from "./store.js?v=4.4.2";
 
 // ---------- device groups (DeviceGroup in the app) ----------
 
@@ -47,6 +47,10 @@ export async function loadAll(hub) {
   const areaOfDevice = new Map(allDevices.map((d) => [d.id, d.area_id]));
 
   const wakeNames = (e) => (e?.labels || []).map((id) => labelName.get(id)).filter((n) => n && n.startsWith("Wake: "));
+  // Music Assistant makes its own player for each speaker, next to the one from the speaker's
+  // brand (Sonos, Cast, AirPlay…), so every speaker showed up twice. When the home has
+  // Music Assistant players, only those count as Music (see automaticGroup).
+  musicAssistantHome = reg.some((e) => e.platform === MUSIC_ASSISTANT && e.entity_id.startsWith("media_player.") && !e.disabled_by);
   const all = [];
   for (const st of states) {
     const d = domainOf(st.entity_id);
@@ -94,6 +98,12 @@ function isVideo(item) {
   return ["tv", "roku", "chromecast", "fire stick", "shield", "projector"].some((w) => text.includes(w));
 }
 
+const MUSIC_ASSISTANT = "music_assistant";
+let musicAssistantHome = false;
+export const isMusicAssistant = (item) => item.reg?.platform === MUSIC_ASSISTANT;
+// A speaker from its brand's integration that Music Assistant already shows (so it's left out).
+export const isSpeakerDuplicate = (item) => musicAssistantHome && item.domain === "media_player" && !isMusicAssistant(item) && !isVideo(item);
+
 // Wake's own guess (DeviceGroup.automatic).
 export function automaticGroup(item) {
   const name = item.name.toLowerCase();
@@ -104,7 +114,10 @@ export function automaticGroup(item) {
     case "climate": return "climate";
     case "lock": return "locks";
     case "camera": return "cameras";
-    case "media_player": return item.reg?.platform === "spotify" ? null : isVideo(item) ? "video" : "music";
+    case "media_player":
+      if (item.reg?.platform === "spotify") return null;
+      if (isVideo(item)) return "video";
+      return isSpeakerDuplicate(item) ? null : "music";
     case "cover": return ["garage", "gate"].includes(cls) || name.includes("garage") ? "garage" : "shades";
     case "switch": case "input_boolean": return name.includes("fan") ? "fans" : "switches";
     default: return null;

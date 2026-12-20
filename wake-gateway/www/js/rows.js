@@ -1,9 +1,9 @@
 // Wake setup — one entity as a row: icon, name, live state, its control, and show/hide.
 
-import { h, clear, icon, toast, busy, confirmSheet } from "./ui.js?v=4.4.1";
-import { formatState, quickControl, entityName } from "./states.js?v=4.4.1";
-import { automaticGroup, domainOf, setVisible, isOn } from "./data.js?v=4.4.1";
-import { circle, displayState, entityHref } from "./tiles.js?v=4.4.1";
+import { h, clear, icon, toast, busy, confirmSheet } from "./ui.js?v=4.4.2";
+import { formatState, quickControl, entityName } from "./states.js?v=4.4.2";
+import { automaticGroup, domainOf, setVisible, isOn } from "./data.js?v=4.4.2";
+import { circle, displayState, entityHref } from "./tiles.js?v=4.4.2";
 
 export function entityRow(hub, { reg, st, deviceName, onChange, label, showVisible = false }) {
   const id = reg?.entity_id || st?.entity_id;

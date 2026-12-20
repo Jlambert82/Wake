@@ -1,11 +1,11 @@
 // One entity, full screen: all its controls, then the same settings Home Assistant has
 // (name, icon, entity ID, area, labels, voice assistants, enabled, visible, delete), plus Wake's own.
 
-import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.4.1";
-import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel } from "../data.js?v=4.4.1";
-import { deviceName, integrationNames } from "../store.js?v=4.4.1";
-import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.4.1";
-import { formatState } from "../states.js?v=4.4.1";
+import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.4.2";
+import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel, isSpeakerDuplicate } from "../data.js?v=4.4.2";
+import { deviceName, integrationNames } from "../store.js?v=4.4.2";
+import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.4.2";
+import { formatState } from "../states.js?v=4.4.2";
 
 const SHOW_AS = {
   binary_sensor: [["", "Default"], ["door", "Door"], ["window", "Window"], ["garage_door", "Garage door"], ["opening", "Opening"], ["motion", "Motion"],
@@ -59,7 +59,8 @@ export async function entityPage(ctx, entityId, mode = "app") {
     catch (e) { pin.checked = !pin.checked; toast(e.message, "error"); }
   });
   const auto = automaticGroup({ ...item, reg: { ...reg, labels: [] } });
-  const type = select([["", `Automatic${auto ? ` (${groupById(auto).title})` : ""}`], ...GROUPS.map((g) => [g.id, g.title])], item.chosenType);
+  const autoText = auto ? groupById(auto).title : isSpeakerDuplicate(item) ? "Not shown: Music Assistant has this speaker" : null;
+  const type = select([["", `Automatic${autoText ? ` (${autoText})` : ""}`], ...GROUPS.map((g) => [g.id, g.title])], item.chosenType);
   type.setAttribute("aria-label", "Shows in Wake as");
   type.addEventListener("change", async () => {
     try {
@@ -72,7 +73,7 @@ export async function entityPage(ctx, entityId, mode = "app") {
   });
   const wake = h("section", { class: "group glass" },
     h("div", { class: "gr" }, h("span", { class: "ri" }, icon("star", 16)), h("span", { class: "lbl" }, "Pin to Home", h("small", {}, `Shows first on the Wake app's Home (${PINNED})`)), pin),
-    listed || item.domain === "switch" || item.domain === "light" ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("layers", 16)),
+    listed || ["switch", "light", "media_player"].includes(item.domain) ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("layers", 16)),
       h("span", { class: "lbl" }, "Shows in Wake as", h("small", {}, "Which group it appears in, like a switch that runs a light")), type) : null);
 
   // ---------- Settings (like Home Assistant's) ----------

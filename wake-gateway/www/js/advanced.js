@@ -3,7 +3,7 @@
 // for whoever installs or supports the hub. The Wake Gateway doesn't serve those
 // screens, so the links go straight to Home Assistant on port 8123 (home network only).
 
-import { h, icon } from "./ui.js?v=4.4.1";
+import { h, icon } from "./ui.js?v=4.4.2";
 
 const KEY = "wakeAdvanced";
 
