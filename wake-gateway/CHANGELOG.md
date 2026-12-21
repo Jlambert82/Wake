@@ -1,3 +1,21 @@
+## 1.1.5
+- Wake website 4.4.4: Settings › Integrations now has the settings Home Assistant has there.
+  - **The list:**
+    - a search box
+    - a **Needs a look** section for connections with a problem
+    - a **Turned off** badge
+    - an **Ignored** section with **Stop ignoring**
+  - **Each integration's page:**
+    - whether it **runs on your hub or uses the internet**, and a warning for **custom integrations**
+    - its **problems** (from Repairs and the log)
+    - a **Troubleshooting** box with **debug logging** (turning it off downloads what it recorded) and **Report a problem**
+  - **Each connection:**
+    - **Configure** (options), or **Try again** / **Turn on** when that's what it needs
+    - a ⋯ menu with: Configure, Set up again, Rename, Reload, Download diagnostics
+    - **Turn on new entities** and **Check for changes** (Home Assistant's system options)
+    - **Turn off** (keeps everything) and Remove
+  - **Sub-entries** (items inside a connection, like each assistant in OpenAI) are listed under it, with Add, Change and Remove.
+
 ## 1.1.4
 - Wake website 4.4.3: a clearer Updates page (Settings › Updates).
   - At the top: "3 updates available" and what they are, or "Everything is up to date" and when it last checked.

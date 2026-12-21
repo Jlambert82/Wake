@@ -184,13 +184,18 @@ export class Hub {
 
   // Config flows (the setup wizard every integration uses)
   // kind "config" = add or reconfigure an integration, kind "options" = change an integration's options.
+  // kind "subentry" = add or change one item inside a connection (a sub-entry).
   _flowPath(kind) {
-    return kind === "options" ? "/api/config/config_entries/options/flow" : "/api/config/config_entries/flow";
+    if (kind === "options") return "/api/config/config_entries/options/flow";
+    if (kind === "subentry") return "/api/config/config_entries/subentries/flow";
+    return "/api/config/config_entries/flow";
   }
-  flowStart(handler, { kind = "config", entryId } = {}) {
+  flowStart(handler, { kind = "config", entryId, subType, subentryId } = {}) {
     const body = kind === "options"
       ? { handler: entryId }
-      : { handler, show_advanced_options: false, ...(entryId ? { entry_id: entryId } : {}) };
+      : kind === "subentry"
+        ? { handler: [entryId, subType], show_advanced_options: false, ...(subentryId ? { subentry_id: subentryId } : {}) }
+        : { handler, show_advanced_options: false, ...(entryId ? { entry_id: entryId } : {}) };
     return this.rest("POST", this._flowPath(kind), body);
   }
   flowGet(flowId, kind = "config") {
