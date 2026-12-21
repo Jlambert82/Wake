@@ -2,8 +2,8 @@
 // Two-step sign-in, signed-in devices, and a short checklist of how safe the hub is.
 // Everything here uses Home Assistant's own sign-in system underneath.
 
-import { h, clear, icon, toast, busy, field, sheet, confirmSheet, empty } from "../ui.js?v=4.4.3";
-import { head } from "./admin.js?v=4.4.3";
+import { h, clear, icon, toast, busy, field, sheet, confirmSheet, empty } from "../ui.js?v=4.4.4";
+import { head } from "./admin.js?v=4.4.4";
 
 const when = (t) => (t ? new Date(t).toLocaleString() : "Never");
 const DAY = 86_400_000;

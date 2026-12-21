@@ -2,9 +2,9 @@
 // Every brand's setup is a series of steps (forms, menus, sign-in links),
 // so this one screen covers them all.
 
-import { h, clear, icon, sheet, field, busy, spinner, md, select, toast } from "./ui.js?v=4.4.3";
-import { flowStrings, humanize, loadIntegrations, updateDevice, deviceName } from "./store.js?v=4.4.3";
-import { loadAll, itemFor, GROUPS, groupById, automaticGroup, setType } from "./data.js?v=4.4.3";
+import { h, clear, icon, sheet, field, busy, spinner, md, select, toast } from "./ui.js?v=4.4.4";
+import { flowStrings, humanize, loadIntegrations, updateDevice, deviceName } from "./store.js?v=4.4.4";
+import { loadAll, itemFor, GROUPS, groupById, automaticGroup, setType } from "./data.js?v=4.4.4";
 
 const ABORT_TEXT = {
   already_configured: "This is already set up in Wake.",
@@ -39,10 +39,11 @@ const OAUTH_HELP = {
   },
 };
 
-// kind: "config" (add), "options" (change an integration's options), or "reconfigure" (redo its setup).
-export async function openFlow(hub, { handler, flowId, name, onDone, kind = "config", entryId } = {}) {
-  const api = kind === "options" ? "options" : "config";
-  const startFlow = () => hub.flowStart(handler, { kind: api, entryId });
+// kind: "config" (add), "options" (change an integration's options), "reconfigure" (redo its setup),
+// or "subentry" (add or change one item inside a connection; title says what).
+export async function openFlow(hub, { handler, flowId, name, onDone, kind = "config", entryId, subType, subentryId, title } = {}) {
+  const api = kind === "options" ? "options" : kind === "subentry" ? "subentry" : "config";
+  const startFlow = () => hub.flowStart(handler, { kind: api, entryId, subType, subentryId });
   const integrations = await loadIntegrations(hub).catch(() => []);
   let domain = handler;
   let label = name || integrations.find((i) => i.domain === handler)?.name || humanize(handler);
@@ -51,7 +52,7 @@ export async function openFlow(hub, { handler, flowId, name, onDone, kind = "con
   let pollTimer = null;
   const startedByUs = !flowId;
 
-  const s = sheet(kind === "options" ? `${label} options` : kind === "reconfigure" ? `Set up ${label} again` : label ? `Add ${label}` : "Set up", {
+  const s = sheet(title ? title : kind === "options" ? `${label} options` : kind === "reconfigure" ? `Set up ${label} again` : label ? `Add ${label}` : "Set up", {
     onClose: () => {
       clearTimeout(pollTimer);
       if (!finished && currentFlow && startedByUs) hub.flowAbort(currentFlow, api);
@@ -76,7 +77,7 @@ export async function openFlow(hub, { handler, flowId, name, onDone, kind = "con
 
   async function render(step) {
     if (step.flow_id) currentFlow = step.flow_id;
-    if (step.handler) domain = step.handler;
+    if (step.handler && typeof step.handler === "string") domain = step.handler;
     if (!name) {
       label = integrations.find((i) => i.domain === domain)?.name || label || humanize(domain);
     }

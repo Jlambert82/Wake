@@ -169,7 +169,31 @@ export class DemoHub {
       case "config/device_registry/update": {
         const dev = s.devices.find((x) => x.id === d.device_id); Object.assign(dev, strip(d, "device_id")); return dev;
       }
-      case "config_entries/get": return s.entries.map((e) => ({ ...e }));
+      case "config_entries/get": return s.entries.map((e) => ({ supports_options: true, supports_reconfigure: false, pref_disable_new_entities: false, pref_disable_polling: false, num_subentries: 0, supported_subentry_types: {}, ...e }));
+      case "config_entries/update": {
+        const e = s.entries.find((x) => x.entry_id === d.entry_id);
+        for (const k of ["title", "pref_disable_new_entities", "pref_disable_polling"]) if (k in d) e[k] = d[k];
+        return { config_entry: { ...e }, require_restart: false };
+      }
+      case "config_entries/disable": {
+        const e = s.entries.find((x) => x.entry_id === d.entry_id);
+        e.disabled_by = d.disabled_by; e.state = d.disabled_by ? "not_loaded" : "loaded";
+        return { require_restart: false };
+      }
+      case "config_entries/subentries/list":
+        if (d.entry_id !== "entry_openai") return [];
+        return (this._subs ||= [
+          { subentry_id: "sub1", subentry_type: "conversation", title: "Kitchen assistant", unique_id: null },
+          { subentry_id: "sub2", subentry_type: "ai_task_data", title: "Photo descriptions", unique_id: null },
+        ]).map((x) => ({ ...x }));
+      case "config_entries/subentries/delete": {
+        this._subs = (this._subs || []).filter((x) => x.subentry_id !== d.subentry_id);
+        const e = s.entries.find((x) => x.entry_id === d.entry_id); e.num_subentries = this._subs.length; return null;
+      }
+      case "manifest/get": return DEMO_MANIFESTS[d.integration] || { domain: d.integration, name: d.integration, iot_class: "local_polling", is_built_in: true, documentation: `https://www.home-assistant.io/integrations/${d.integration}` };
+      case "diagnostics/list": return ["zha", "shelly", "sonos", "ecobee", "lutron_caseta"].map((dm) => ({ domain: dm, handlers: { config_entry: true, device: true } }));
+      case "logger/log_info": return Object.entries(this._log || {}).map(([domain, level]) => ({ domain, level }));
+      case "logger/integration_log_level": (this._log ||= {})[d.integration] = d.level === "DEBUG" ? 10 : 0; return null;
       case "config_entries/flow/progress":
         return [...this._flows.values()].filter((f) => f.context?.source !== "user").map((f) => ({
           flow_id: f.flow_id, handler: f.handler, context: f.context, step_id: f.step_id,
@@ -838,6 +862,12 @@ function seed(fresh) {
       { entry_id: "entry_august", domain: "august", title: "August (alex@example.com)", state: "loaded", source: "user" },
       { entry_id: "entry_ecobee", domain: "ecobee", title: "ecobee", state: "setup_retry", source: "user" },
       { entry_id: "entry_sonos", domain: "sonos", title: "Sonos", state: "loaded", source: "zeroconf" },
+      { entry_id: "entry_music_assistant", domain: "music_assistant", title: "Music Assistant", state: "loaded", source: "hassio", supports_options: false,
+        num_subentries: 0 },
+      { entry_id: "entry_openai", domain: "openai_conversation", title: "OpenAI", state: "loaded", source: "user", supports_options: false, supports_reconfigure: false,
+        num_subentries: 2, supported_subentry_types: { conversation: { supports_reconfigure: true }, ai_task_data: { supports_reconfigure: true } } },
+      { entry_id: "entry_ignored_hue", domain: "hue", title: "Hue bridge (upstairs)", state: "not_loaded", source: "ignore", disabled_by: null },
+      { entry_id: "entry_ring", domain: "ring", title: "Ring (alex@example.com)", state: "not_loaded", source: "user", disabled_by: "user" },
     ],
     users: [
       { id: "u1", name: "Alex Rivera", username: "alex", is_owner: true, is_active: true, local_only: false, system_generated: false, group_ids: ["system-admin"], credentials: [{ type: "homeassistant" }] },
@@ -902,4 +932,12 @@ const DEMO_UPDATES = {
   "update.ceiling_lights_firmware": { from: "1.4.2", to: "1.5.0", features: 5, title: "Lutron firmware", summary: "Smoother dimming at low brightness." },
   "update.porch_light_firmware": { from: "1.4.2", to: "1.5.0", features: 1, skipped: true },
   "update.island_pendants_firmware": { from: "1.4.2", to: "1.4.2", features: 1 },
+};
+
+const DEMO_MANIFESTS = {
+  shelly: { domain: "shelly", iot_class: "local_push", is_built_in: true, documentation: "https://www.home-assistant.io/integrations/shelly", issue_tracker: "https://github.com/home-assistant/core/issues" },
+  ecobee: { domain: "ecobee", iot_class: "cloud_polling", is_built_in: true, documentation: "https://www.home-assistant.io/integrations/ecobee", issue_tracker: "https://github.com/home-assistant/core/issues" },
+  sonos: { domain: "sonos", iot_class: "local_push", is_built_in: true, documentation: "https://www.home-assistant.io/integrations/sonos" },
+  music_assistant: { domain: "music_assistant", iot_class: "local_push", is_built_in: true },
+  decora_wifi: { domain: "decora_wifi", iot_class: "cloud_polling", is_built_in: false, documentation: "https://github.com/example/decora_wifi", issue_tracker: "https://github.com/example/decora_wifi/issues" },
 };
