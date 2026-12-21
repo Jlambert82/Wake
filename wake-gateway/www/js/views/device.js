@@ -1,11 +1,12 @@
 // One piece of hardware: every part of it (lights, switches, sensors…) with its control and
 // show/hide, plus everything Home Assistant knows about the device.
 
-import { haLink } from "../advanced.js?v=4.4.4";
-import { h, icon, toast, select, caps, empty, busy, field, confirmSheet } from "../ui.js?v=4.4.4";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.4";
-import { deviceName, updateDevice, integrationNames } from "../store.js?v=4.4.4";
-import { entityRow } from "../rows.js?v=4.4.4";
+import { haLink } from "../advanced.js?v=4.4.5";
+import { h, icon, toast, select, caps, empty, busy, field, confirmSheet } from "../ui.js?v=4.4.5";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.5";
+import { deviceName, updateDevice, integrationNames } from "../store.js?v=4.4.5";
+import { entityRow } from "../rows.js?v=4.4.5";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.4.5";
 
 const SENSOR = new Set(["sensor", "binary_sensor", "event", "image", "weather", "device_tracker"]);
 const ORDER = ["light", "switch", "fan", "lock", "cover", "climate", "media_player", "camera", "valve", "siren", "vacuum"];
@@ -72,6 +73,7 @@ export async function devicePage(ctx, id) {
 
   return [
     h("header", { class: "detail-head" },
+      h("span", { class: "kind-ic", style: { width: "56px", height: "56px" } }, icon(deviceIconFor(device, data.reg, data.stateOf), 28)),
       h("div", { class: "grow" }, caps([data.areaName(device.area_id) || "No room", device.manufacturer].filter(Boolean).join(" · "), "muted"), h("h1", {}, name)),
       h("div", { class: "detail-actions" }, hideAll)),
     form,
@@ -96,7 +98,7 @@ export async function devicePage(ctx, id) {
     children.length ? [
       h("span", { class: "caps section-label" }, `Connected to this device · ${children.length}`),
       h("section", { class: "card" }, h("div", { class: "list" }, children.map((c) => h("a", { class: "row", href: `#/settings/device/${c.id}` },
-        h("span", { class: "kind-ic" }, icon("device", 18)),
+        h("span", { class: "kind-ic" }, icon(deviceIconFor(c, data.reg, data.stateOf), 18)),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, deviceName(c)), h("span", { class: "row-sub" }, [c.manufacturer, c.model].filter(Boolean).join(" · "))),
         icon("chevron", 18))))),
     ] : null,

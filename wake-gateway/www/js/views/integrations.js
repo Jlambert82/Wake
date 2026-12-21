@@ -1,10 +1,11 @@
 // Integrations: every brand, bridge and account linked to the hub, and everything each one brought in.
 
-import { h, clear, icon, toast, busy, confirmSheet, kindIcon, caps, empty, sheet, spinner, field } from "../ui.js?v=4.4.4";
-import { loadHome, deviceName, integrationNames, SERVICES } from "../store.js?v=4.4.4";
-import { loadEntities, kindKey, isOn, domainOfId } from "../states.js?v=4.4.4";
-import { entityRow } from "../rows.js?v=4.4.4";
-import { openFlow } from "../flow.js?v=4.4.4";
+import { h, clear, icon, toast, busy, confirmSheet, kindIcon, caps, empty, sheet, spinner, field } from "../ui.js?v=4.4.5";
+import { loadHome, deviceName, integrationNames, SERVICES } from "../store.js?v=4.4.5";
+import { loadEntities, kindKey, isOn, domainOfId } from "../states.js?v=4.4.5";
+import { entityRow } from "../rows.js?v=4.4.5";
+import { openFlow } from "../flow.js?v=4.4.5";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.4.5";
 
 const STATE = {
   loaded: ["Connected", "ok"],
@@ -46,7 +47,7 @@ export async function integrations(ctx) {
 
   const has = (d) => byDomain.has(d);
   const row = (it) => h("a", { class: "row", href: `#/settings/integration/${it.domain}` },
-    h("span", { class: "kind-ic", style: { width: "36px", height: "36px" } }, icon("puzzle", 18)),
+    brandIcon(it.domain, { size: 36 }),
     h("div", { class: "row-main" },
       h("span", { class: "row-title" }, it.name),
       h("span", { class: "row-sub" }, [
@@ -72,6 +73,7 @@ export async function integrations(ctx) {
     h("section", { class: "card" },
       h("div", { class: "card-head" }, h("h2", {}, "Connect a service")),
       h("div", { class: "brand-grid" }, SERVICES.map((sv) => h("button", { class: "brand", onclick: () => openFlow(hub, { handler: sv.domain, name: sv.name, onDone: ctx.refresh }) },
+        brandIcon(sv.domain, { size: 36 }),
         h("span", { class: "brand-name" }, sv.name), h("span", { class: "brand-note" }, sv.note),
         has(sv.domain) ? h("span", { class: "badge" }, "Connected") : null))),
       h("div", { class: "banner subtle" }, icon("music", 18), h("span", {},
@@ -89,7 +91,7 @@ export async function integrations(ctx) {
           try { await hub.removeEntry(e.entry_id); toast(`${e.title || nameOf(e.domain)} will show up again`); ctx.refresh(); }
           catch (err) { busy(undo, false); toast(err.message, "error"); }
         });
-        return h("div", { class: "row" }, h("span", { class: "kind-ic", style: { width: "36px", height: "36px" } }, icon("eyeoff", 18)),
+        return h("div", { class: "row" }, brandIcon(e.domain, { size: 36, fallback: "eyeoff" }),
           h("div", { class: "row-main" }, h("span", { class: "row-title" }, e.title || nameOf(e.domain)), h("span", { class: "row-sub" }, nameOf(e.domain))), undo);
       }))) : null,
   ].filter(Boolean);
@@ -211,7 +213,7 @@ export async function integrationPage(ctx, domain) {
     const st = main ? ents.stateOf.get(main.entity_id) : null;
     const count = ents.reg.filter((e) => e.device_id === d.id).length;
     return h("a", { class: "row", href: `#/settings/device/${d.id}` },
-      kindIcon(main ? kindKey(main.entity_id, st, main) : "device", { on: isOn(st) }),
+      kindIcon(main ? kindKey(main.entity_id, st, main) : "device", { on: isOn(st), iconName: deviceIconFor(d, ents.reg, ents.stateOf) }),
       h("div", { class: "row-main" },
         h("span", { class: "row-title" }, deviceName(d)),
         h("span", { class: "row-sub" }, [areaName(d.area_id) || "No room", d.model, `${count} ${count === 1 ? "entity" : "entities"}`].filter(Boolean).join(" · "))),
@@ -244,7 +246,7 @@ export async function integrationPage(ctx, domain) {
   return [
     back,
     h("header", { class: "detail-head" },
-      h("span", { class: "kind-ic", style: { width: "56px", height: "56px" } }, icon("puzzle", 28)),
+      brandIcon(domain, { size: 56 }),
       h("div", { class: "grow" },
         caps(`${realDevices.length} ${realDevices.length === 1 ? "device" : "devices"} · ${entityCount} ${entityCount === 1 ? "entity" : "entities"}`),
         h("h1", {}, name)),

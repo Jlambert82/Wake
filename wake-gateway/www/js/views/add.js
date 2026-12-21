@@ -1,9 +1,10 @@
 // Add device: things found nearby, Zigbee pairing, and every brand Home Assistant supports.
 
-import { h, clear, icon, sheet, toast, field, setError } from "../ui.js?v=4.4.4";
-import { loadIntegrations, discovered, humanize, POPULAR } from "../store.js?v=4.4.4";
-import { openFlow, roomPicker } from "../flow.js?v=4.4.4";
-import { loadAll } from "../data.js?v=4.4.4";
+import { h, clear, icon, sheet, toast, field, setError } from "../ui.js?v=4.4.5";
+import { loadIntegrations, discovered, humanize, POPULAR } from "../store.js?v=4.4.5";
+import { openFlow, roomPicker } from "../flow.js?v=4.4.5";
+import { loadAll } from "../data.js?v=4.4.5";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.4.5";
 
 export async function addDevice(ctx) {
   const { hub } = ctx;
@@ -87,6 +88,7 @@ export async function addDevice(ctx) {
       results,
       h("p", { class: "eyebrow pad-top" }, "Popular"),
       h("div", { class: "brand-grid" }, POPULAR.map((p) => h("button", { class: "brand", onclick: () => start(p.domain, p.name) },
+        brandIcon(p.domain, { size: 36 }),
         h("span", { class: "brand-name" }, p.name), h("span", { class: "brand-note" }, p.note),
         has(p.domain) ? h("span", { class: "badge" }, "Connected") : null)))),
   ];

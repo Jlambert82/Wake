@@ -1,13 +1,14 @@
 // Wake setup — the Settings area. Everything Home Assistant's own Settings has, in plain words.
 // The Wake app part (Home, Rooms, Devices, Scenes) stays for using the home; this part is for setting it up.
 
-import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md } from "../ui.js?v=4.4.4";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.4";
-import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.4.4";
-import { circle, displayState } from "../tiles.js?v=4.4.4";
-import { formatState } from "../states.js?v=4.4.4";
+import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md, wakeLogo } from "../ui.js?v=4.4.5";
+import { searchResults } from "./search.js?v=4.4.5";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.5";
+import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.4.5";
+import { circle, displayState } from "../tiles.js?v=4.4.5";
+import { formatState } from "../states.js?v=4.4.5";
 
-import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.4.4";
+import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.4.5";
 // ---------- small building blocks ----------
 
 export function head(title, desc, ...actions) {
@@ -922,68 +923,101 @@ async function system(ctx) {
 // ---------- the Settings menu ----------
 
 // [id, title, description, icon, page(ctx, param), group]
+// Every Settings page: [id, title, description, icon, page, group, colour]. Order is the order shown.
+// The first four groups are what most people need; "More" holds the rest.
 export function sections(views) {
   return [
-    ["general", "General", "Name, location, units, time zone", "home", general, "Your home"],
-    ["people", "People", "Who can sign in", "users", views.people, "Your home"],
-    ["areas", "Rooms and floors", "Where things are", "door", views.areas, "Your home"],
-    ["zones", "Zones", "Places like work or school", "radar", zones, "Your home"],
-    ["labels", "Labels", "Group things your own way", "tag", labels, "Your home"],
-    ["security", "Security", "Two-step sign-in and signed-in devices", "lock", views.security, "Your home"],
-    ["add", "Add a device", "Find and set up new devices", "plus", views.add, "Devices & services"],
-    ["integrations", "Integrations", "Brands, bridges and accounts", "puzzle", views.integrations, "Devices & services"],
-    ["devices", "Devices", "Every piece of hardware", "device", views.hardware, "Devices & services"],
-    ["entities", "Entities", "Every light, sensor and setting", "layers", entities, "Devices & services"],
-    ["helpers", "Helpers", "Toggles, numbers and timers for routines", "toggle", helpers, "Devices & services"],
-    ["hidden", "Hidden", "Things kept out of the Wake app", "eyeoff", views.hidden, "Devices & services"],
-    ["automations", "Automations", "Things that happen on their own", "bolt", routinesPage("automations"), "Automations & scenes"],
-    ["scenes", "Scenes", "Saved looks for several devices", "sparkles", routinesPage("scenes"), "Automations & scenes"],
-    ["scripts", "Scripts", "Step-by-step actions", "code", routinesPage("scripts"), "Automations & scenes"],
-    ["blueprints", "Blueprints", "Ready-made routines", "bolt", blueprints, "Automations & scenes"],
-    ["tags", "Tags", "NFC tags and QR codes", "tag", tags, "Automations & scenes"],
-    ["voice", "Voice assistants", "What Assist can control", "mic", voice, "Assistants & screens"],
-    ["dashboards", "Dashboards", "Home Assistant's own screens", "layers", dashboards, "Assistants & screens"],
-    ["updates", "Updates", "Home Assistant and device firmware", "download", views.updates, "System"],
-    ["repairs", "Repairs", "Things that need a look", "alert", repairs, "System"],
-    ["backups", "Backups", "Copies of your setup", "download", backups, "System"],
-    ["addons", "Add-ons", "Extra apps on the hub", "puzzle", addons, "System"],
-    ["logs", "Logs", "Problems Home Assistant noticed", "info", logs, "System"],
-    ["system", "System", "Restart, stats, about", "settings", system, "System"],
+    ["general", "General", "Name, location, units, time zone", "home", general, "Home", "#8E8E93"],
+    ["people", "People", "Who can sign in", "users", views.people, "Home", "#0A84FF"],
+    ["areas", "Rooms and floors", "Where things are", "door", views.areas, "Home", "#FF9F0A"],
+    ["security", "Security", "Two-step sign-in and signed-in devices", "shield", views.security, "Home", "#30D158"],
+    ["add", "Add a device", "Find and set up new devices", "plus", views.add, "Devices", "#0A84FF"],
+    ["devices", "Devices", "Every piece of hardware", "device", views.hardware, "Devices", "#5E5CE6"],
+    ["integrations", "Integrations", "Brands, bridges and accounts", "puzzle", views.integrations, "Devices", "#BF5AF2"],
+    ["hidden", "Hidden", "Things kept out of the Wake app", "eyeoff", views.hidden, "Devices", "#8E8E93"],
+    ["automations", "Automations", "Things that happen on their own", "bolt", routinesPage("automations"), "Automations", "#FF9F0A"],
+    ["scenes", "Scenes", "Saved looks for several devices", "sparkles", routinesPage("scenes"), "Automations", "#FF6FA8"],
+    ["updates", "Updates", "Wake, Home Assistant and device firmware", "download", views.updates, "Hub", "#30D158"],
+    ["backups", "Backups", "Copies of your setup", "cloud", backups, "Hub", "#64D2FF"],
+    ["addons", "Add-ons", "Extra apps on the hub", "puzzle", addons, "Hub", "#BF5AF2"],
+    ["system", "System", "Restart, stats, about", "settings", system, "Hub", "#8E8E93"],
+    ["repairs", "Repairs", "Things that need a look", "alert", repairs, "More", "#FF9F0A"],
+    ["logs", "Logs", "Problems Home Assistant noticed", "doc", logs, "More", "#8E8E93"],
+    ["zones", "Zones", "Places like work or school", "radar", zones, "More", "#30D158"],
+    ["labels", "Labels", "Group things your own way", "tag", labels, "More", "#FFD60A"],
+    ["entities", "Entities", "Every light, sensor and setting", "layers", entities, "More", "#5E5CE6"],
+    ["helpers", "Helpers", "Toggles, numbers and timers for routines", "toggle", helpers, "More", "#64D2FF"],
+    ["scripts", "Scripts", "Step-by-step actions", "code", routinesPage("scripts"), "More", "#8E8E93"],
+    ["blueprints", "Blueprints", "Ready-made routines", "bolt", blueprints, "More", "#0A84FF"],
+    ["tags", "Tags", "NFC tags and QR codes", "tag", tags, "More", "#FF9F0A"],
+    ["voice", "Voice assistants", "What Assist can control", "mic", voice, "More", "#FF375F"],
+    ["dashboards", "Dashboards", "Home Assistant's own screens", "grid", dashboards, "More", "#5E5CE6"],
   ];
 }
 
-// Landing page: every section as a card, with a search box.
+// Settings home: the hub at the top, a search box, then short grouped lists like iPhone Settings.
+// The first groups hold what most people need; everything else is under "More".
 export async function landing(ctx, list) {
   const { hub } = ctx;
   const [data, issues] = await Promise.all([loadAll(hub), hub.ws("repairs/list_issues").then((r) => (r.issues || []).filter((i) => !i.ignored).length).catch(() => 0)]);
   const updates = data.states.filter((s) => domainOf(s.entity_id) === "update" && s.state === "on").length;
-  const badge = { updates, repairs: issues, hidden: data.hidden.length };
+  const badge = { updates, repairs: issues };
   const count = {
-    integrations: new Set(data.home.entries.map((e) => e.domain)).size, devices: data.home.devices.length, entities: data.reg.length,
-    areas: data.home.areas.length, labels: data.home.labels.length,
+    integrations: new Set(data.home.entries.filter((e) => e.source !== "ignore").map((e) => e.domain)).size, devices: data.home.devices.length,
+    areas: data.home.areas.length, people: data.states.filter((s) => s.entity_id.startsWith("person.")).length, hidden: data.hidden.length,
+    automations: data.states.filter((s) => s.entity_id.startsWith("automation.")).length, scenes: data.states.filter((s) => s.entity_id.startsWith("scene.")).length,
   };
-  const box = h("div", {});
-  const draw = (t = "") => {
-    const groups = [...new Set(list.map((s) => s[5]))];
-    clear(box, groups.map((g) => {
-      const items = list.filter((s) => s[5] === g && (!t || `${s[1]} ${s[2]}`.toLowerCase().includes(t)));
-      if (!items.length) return null;
-      return [h("span", { class: "caps section-label" }, g), h("div", { class: "set-grid" }, items.map(([id, title, desc, ic]) =>
-        h("a", { class: "set-card", href: `#/settings/${id}` },
-          h("span", { class: "set-ic" }, icon(ic, 20)),
-          h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d" }, desc)),
-          badge[id] ? h("span", { class: "badge warn" }, String(badge[id])) : count[id] != null ? h("span", { class: "muted small" }, String(count[id])) : null)))];
+  const cfg = data.home.config || {};
+
+  const tile = (s) => h("span", { class: "s-ic", style: { background: s[6] } }, icon(s[3], 16));
+  const row = (s) => h("a", { class: "set-row", href: `#/settings/${s[0]}` }, tile(s),
+    h("span", { class: "set-text" }, h("span", { class: "t" }, s[1])),
+    badge[s[0]] ? h("span", { class: "set-badge" }, String(badge[s[0]])) : count[s[0]] ? h("span", { class: "set-val" }, String(count[s[0]])) : null,
+    icon("chevron", 16));
+  const groups = [...new Set(list.map((s) => s[5]))];
+
+  const attention = [
+    updates ? h("a", { class: "set-row", href: "#/settings/updates" }, h("span", { class: "s-ic", style: { background: "#0A84FF" } }, icon("download", 16)),
+      h("span", { class: "set-text" }, h("span", { class: "t" }, `${updates} ${updates === 1 ? "update" : "updates"} available`)), h("span", { class: "set-badge" }, String(updates)), icon("chevron", 16)) : null,
+    issues ? h("a", { class: "set-row", href: "#/settings/repairs" }, h("span", { class: "s-ic", style: { background: "#FF9F0A" } }, icon("alert", 16)),
+      h("span", { class: "set-text" }, h("span", { class: "t" }, `${issues} ${issues === 1 ? "thing needs" : "things need"} a look`)), h("span", { class: "set-badge" }, String(issues)), icon("chevron", 16)) : null,
+  ].filter(Boolean);
+
+  const lists = h("div", {},
+    attention.length ? h("div", { class: "set-group" }, attention) : null,
+    groups.map((g) => {
+      const items = list.filter((s) => s[5] === g);
+      if (g === "More") {
+        return h("details", { class: "set-more" },
+          h("summary", { class: "set-row" }, h("span", { class: "s-ic", style: { background: "#8E8E93" } }, icon("more", 16)),
+            h("span", { class: "set-text" }, h("span", { class: "t" }, "More"), h("span", { class: "d" }, "Repairs, logs, zones, labels, entities, helpers, scripts and more")),
+            icon("chevron", 16)),
+          h("div", { class: "set-group" }, items.map(row)));
+      }
+      return h("div", { class: "set-group" }, items.map(row));
     }));
-  };
-  draw();
-  return [
-    head("Settings", "Set up and manage your home. To use it day to day, go back to the Wake app."),
-    updates || issues ? h("div", { class: "chips", style: { marginBottom: "14px" } },
-      updates ? h("a", { class: "chip", href: "#/settings/updates" }, icon("download", 16), `${updates} ${updates === 1 ? "update" : "updates"} available`) : null,
-      issues ? h("a", { class: "chip", href: "#/settings/repairs" }, icon("alert", 16), `${issues} ${issues === 1 ? "thing needs" : "things need"} a look`) : null) : null,
-    searchBox("Search settings", draw),
-    box,
-  ];
+
+  const results = h("div", {});
+  const input = h("input", { type: "search", placeholder: "Search settings, devices and rooms", "aria-label": "Search settings", autocomplete: "off" });
+  let seq = 0;
+  input.addEventListener("input", async () => {
+    const my = ++seq;
+    const out = await searchResults(hub, list, input.value);
+    if (my !== seq) return;
+    clear(results, out);
+    lists.hidden = !!out;
+  });
+
+  return h("div", { class: "set-home" },
+    h("h1", { class: "set-title" }, "Settings"),
+    h("a", { class: "set-hub", href: "#/settings/general" },
+      wakeLogo(46, { shadow: false }),
+      h("span", { class: "set-text" }, h("span", { class: "t" }, cfg.location_name || "Home"),
+        h("span", { class: "d" }, [`Wake ${VERSION}`, cfg.version ? `Home Assistant ${cfg.version}` : null, hub.demo ? "Demo hub" : null].filter(Boolean).join(" · "))),
+      icon("chevron", 16)),
+    h("div", { class: "search set-search" }, icon("search", 18), input),
+    results,
+    lists);
 }
 
 export { spinner, caps, deviceName, displayState, setVisible };

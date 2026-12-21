@@ -35,6 +35,37 @@ export function clear(el, ...children) {
 
 // Outline icons drawn on a 24px grid (Tabler-style, MIT licensed shapes).
 const PATHS = {
+  // devices (4.4.5)
+  appletv: "M4 9h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM8 18.5h8M17.5 12h.01",
+  homepod: "M6 9c0-3 2.7-5 6-5s6 2 6 5v8c0 1.7-1.3 3-3 3H9c-1.7 0-3-1.3-3-3zM9.5 8h5",
+  smartspeaker: "M4 11.5C4 9.6 7.6 8 12 8s8 1.6 8 3.5v3c0 1.9-3.6 3.5-8 3.5s-8-1.6-8-3.5zM4 11.5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5",
+  soundbar: "M3 10h18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1zM6 12h.01M10 12h.01M14 12h.01M18 12h.01",
+  subwoofer: "M6 4h12a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM12 12h.01",
+  portable: "M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-10A2.5 2.5 0 0 1 7.5 6zM15 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  streambox: "M5 10h10a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2zM17 12.5h4M7 12.5h.01",
+  receiver: "M3 7h18v9H3zM8.5 11.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM12 10h6M12 13h6M5 16v2M19 16v2",
+  lightstrip: "M3 16c3-6 6 2 9-4s6 2 9-4M5.5 12.5h.01M12 12h.01M18.5 8.5h.01",
+  lamp: "M8 3h8l3 8H5zM12 11v8M8 21h8",
+  pendant: "M12 2v6M5.5 15a6.5 6.5 0 0 1 13 0zM10 18a2 2 0 0 0 4 0",
+  motion: "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8",
+  drop: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+  smoke: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  battery: "M3 8h15a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM22 11v2M6 11v2M9.5 11v2",
+  vacuum: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 6.5h.01M8 15h8",
+  doorbell: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM14 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13.5 16a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z",
+  phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18.5h2",
+  hub: "M4 14h16a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1zM12 14v-3.5M9 8.5a4.2 4.2 0 0 1 6 0M6.5 6a7.8 7.8 0 0 1 11 0M7 16.5h.01",
+  router: "M3 14h18v5H3zM7 16.5h.01M10.5 16.5h.01M7 14V9M17 14V9",
+  remote: "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM13.5 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM10.5 13h.01M13.5 13h.01M10.5 16h.01M13.5 16h.01",
+  washer: "M5 3h14v18H5zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM8 6h.01M11 6h2",
+  fridge: "M6 2h12v20H6zM6 10h12M9 5v2M9 13v3",
+  solar: "M3 18l3-10h12l3 10zM4.5 13h15M10 8l-1 10M14 8l1 10",
+  charger: "M6 3h8v18H6zM4 21h12M14 8h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-2-2M10.5 8.5l-2 3.5h3l-2 3.5",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  printer: "M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z",
+  computer: "M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 20h8M12 16v4",
+  watch: "M9 2h6l1 4H8zM8 18h8l-1 4H9zM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z",
   home: "M5 12H3l9-9 9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6",
   // The app's bottom bar: house, rooms grid, plug, sparkle; and the clock for Activity
   tabhome: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -273,8 +304,9 @@ export const KIND_STYLE = {
 };
 
 // Round icon in the device's kind colour. `on` fills it like an "on" tile in the app.
-export function kindIcon(kind, { on = false, size = 36 } = {}) {
-  const [ic, color] = KIND_STYLE[kind] || KIND_STYLE.device;
+export function kindIcon(kind, { on = false, size = 36, iconName = null } = {}) {
+  const [kindIc, color] = KIND_STYLE[kind] || KIND_STYLE.device;
+  const ic = iconName || kindIc;
   const el = h("span", { class: `kind-ic ${on ? "on" : ""}`, "aria-hidden": "true", style: { "--k": color, width: `${size}px`, height: `${size}px` } }, icon(ic, Math.round(size * 0.5)));
   return el;
 }
