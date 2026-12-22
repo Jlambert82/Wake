@@ -1,26 +1,27 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.4.4";
-import { DemoHub } from "./demo.js?v=4.4.4";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4.4";
-import { logo } from "./brand.js?v=4.4.4";
-import { welcome } from "./views/welcome.js?v=4.4.4";
-import { login } from "./views/login.js?v=4.4.4";
-import { home, activity } from "./views/home.js?v=4.4.4";
-import { addDevice } from "./views/add.js?v=4.4.4";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4.4";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4.4";
-import { people } from "./views/people.js?v=4.4.4";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.4.4";
-import { devicePage } from "./views/device.js?v=4.4.4";
-import { entityPage } from "./views/entity.js?v=4.4.4";
-import { scenes } from "./views/scenes.js?v=4.4.4";
-import { checkPage } from "./views/settings.js?v=4.4.4";
-import { updatesPage } from "./views/updates.js?v=4.4.4";
-import { sections, landing } from "./views/admin.js?v=4.4.4";
-import { security } from "./views/security.js?v=4.4.4";
-import { routineEditor } from "./views/routine.js?v=4.4.4";
-import { backdrop } from "./art.js?v=4.4.4";
+import { Hub } from "./ha.js?v=4.4.5";
+import { DemoHub } from "./demo.js?v=4.4.5";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4.5";
+import { logo } from "./brand.js?v=4.4.5";
+import { welcome } from "./views/welcome.js?v=4.4.5";
+import { login } from "./views/login.js?v=4.4.5";
+import { home, activity } from "./views/home.js?v=4.4.5";
+import { addDevice } from "./views/add.js?v=4.4.5";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4.5";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4.5";
+import { people } from "./views/people.js?v=4.4.5";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.4.5";
+import { devicePage } from "./views/device.js?v=4.4.5";
+import { entityPage } from "./views/entity.js?v=4.4.5";
+import { scenes } from "./views/scenes.js?v=4.4.5";
+import { checkPage } from "./views/settings.js?v=4.4.5";
+import { searchResults } from "./views/search.js?v=4.4.5";
+import { updatesPage } from "./views/updates.js?v=4.4.5";
+import { sections, landing } from "./views/admin.js?v=4.4.5";
+import { security } from "./views/security.js?v=4.4.5";
+import { routineEditor } from "./views/routine.js?v=4.4.5";
+import { backdrop } from "./art.js?v=4.4.5";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -179,23 +180,28 @@ function shell(hub) {
   const shellEl = h("div", { class: "shell" });
 
   // --- the Settings sidebar ---
-  const setLinks = SECTIONS.map(([id, title, , ic]) => h("a", { href: `#/settings/${id}`, class: "side-link", "data-id": id }, icon(ic, 18), h("span", {}, title)));
-  const setFilter = h("input", { type: "search", placeholder: "Search settings", "aria-label": "Search settings" });
+  const setLinks = SECTIONS.map(([id, title, , ic, , , color]) => h("a", { href: `#/settings/${id}`, class: "side-link", "data-id": id },
+    h("span", { class: "s-ic sm", style: { background: color } }, icon(ic, 13)), h("span", {}, title)));
+  const setFilter = h("input", { type: "search", placeholder: "Search", "aria-label": "Search settings", autocomplete: "off" });
   const groups = [...new Set(SECTIONS.map((x) => x[5]))];
   const setNav = h("nav", { class: "side-nav" });
-  const drawSetNav = () => {
-    const t = setFilter.value.trim().toLowerCase();
-    clear(setNav, groups.map((g) => {
-      const links = SECTIONS.map((x, i) => [x, setLinks[i]]).filter(([x]) => x[5] === g && (!t || `${x[1]} ${x[2]}`.toLowerCase().includes(t)));
-      return links.length ? [h("span", { class: "caps side-group" }, g), links.map(([, l]) => l)] : null;
-    }));
+  const setResults = h("div", { class: "side-results" });
+  // Typing shows the same results as the search on Settings home (pages, settings, devices, rooms…).
+  let seq = 0;
+  const drawSetNav = async () => {
+    const my = ++seq;
+    const out = setFilter.value.trim() ? await searchResults(hub, SECTIONS, setFilter.value, { onPick: () => { setFilter.value = ""; drawSetNav(); } }) : null;
+    if (my !== seq) return;
+    clear(setResults, out);
+    setNav.hidden = !!out;
   };
+  clear(setNav, groups.map((g) => [h("span", { class: "caps side-group" }, g), SECTIONS.map((x, i) => [x, setLinks[i]]).filter(([x]) => x[5] === g).map(([, l]) => l)]));
   setFilter.addEventListener("input", drawSetNav);
-  drawSetNav();
   const setSide = h("aside", { class: "sidebar settings-side", "aria-label": "Settings" },
     h("a", { class: "side-back", href: "#/home" }, icon("left", 18), "Back to Wake"),
     h("a", { class: "side-title", href: "#/settings" }, icon("settings", 20), "Settings"),
     h("div", { class: "search small" }, icon("search", 16), setFilter),
+    setResults,
     setNav,
     hub.demo ? h("div", { class: "side-bottom" }, h("span", { class: "badge demo" }, "Demo hub")) : null);
 

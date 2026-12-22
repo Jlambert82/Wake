@@ -1,10 +1,11 @@
 // Devices: boxes by type (like the app), each opening its tiles. Plus not-in-a-room, sensors,
 // hidden things and every piece of hardware Home Assistant knows.
 
-import { h, clear, icon, toast, empty, select, busy } from "../ui.js?v=4.4.4";
-import { loadAll, GROUPS, groupById, isOn, setVisible } from "../data.js?v=4.4.4";
-import { deviceName } from "../store.js?v=4.4.4";
-import { tile, countBox, circle, displayState, entityHref } from "../tiles.js?v=4.4.4";
+import { h, clear, icon, toast, empty, select, busy } from "../ui.js?v=4.4.5";
+import { loadAll, GROUPS, groupById, isOn, setVisible } from "../data.js?v=4.4.5";
+import { deviceName } from "../store.js?v=4.4.5";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.4.5";
+import { tile, countBox, circle, displayState, entityHref } from "../tiles.js?v=4.4.5";
 
 export async function devices(ctx) {
   const data = await loadAll(ctx.hub);
@@ -138,7 +139,7 @@ export async function hardware(ctx) {
       .filter((d) => !t || `${deviceName(d)} ${d.manufacturer || ""} ${d.model || ""} ${data.areaName(d.area_id) || ""}`.toLowerCase().includes(t))
       .sort((a, b) => deviceName(a).localeCompare(deviceName(b)));
     clear(box, list.length ? h("div", { class: "card" }, h("div", { class: "list" }, list.map((d) => h("a", { class: "row", href: `#/settings/device/${d.id}` },
-      h("span", { class: "kind-ic" }, icon("device", 18)),
+      h("span", { class: "kind-ic" }, icon(deviceIconFor(d, data.reg, data.stateOf), 18)),
       h("span", { class: "row-main" },
         h("span", { class: "row-title" }, deviceName(d)),
         h("span", { class: "row-sub" }, [data.areaName(d.area_id) || "No room", [d.manufacturer, d.model].filter(Boolean).join(" "),

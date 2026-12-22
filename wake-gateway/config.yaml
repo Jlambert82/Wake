@@ -1,5 +1,5 @@
 name: Wake Gateway
-version: "1.1.5"
+version: "1.1.6"
 slug: wake_gateway
 description: Wake's secure front door. Serves the Wake app over HTTPS and protects your hub's sign-in.
 url: https://wake.local

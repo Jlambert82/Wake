@@ -1,7 +1,7 @@
 // Wake setup — the same rules the Wake iPhone app uses (HAClient.swift, TabScreens.swift):
 // what's listed, which group a device is in, and the "Wake: …" labels shared through Home Assistant.
 
-import { loadHome, deviceName } from "./store.js?v=4.4.4";
+import { loadHome, deviceName } from "./store.js?v=4.4.5";
 
 // ---------- device groups (DeviceGroup in the app) ----------
 

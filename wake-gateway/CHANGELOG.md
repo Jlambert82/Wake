@@ -1,3 +1,25 @@
+## 1.1.6
+- Wake website 4.4.5: a simpler Settings, search everything, and icons.
+  - **Settings looks like iPhone Settings:**
+    - your home at the top
+    - one search box
+    - anything that needs you (updates, repairs)
+    - short lists with coloured icons: Home, Devices, Automations and Hub
+    - everything else folded under **More**
+  - **Search:**
+    - finds pages and the settings inside them, like "time zone", "backup key", "two-step" or "debug logging"
+    - also finds your devices, rooms, integrations, people, automations and scenes
+    - works from Settings home and from the sidebar on wider screens
+  - **Device icons:** devices get their own shape.
+    - Media: Apple TV, HomePod, Sonos speakers, soundbars (Arc, Beam, Ray), subwoofers, portable speakers (Move, Roam), streaming sticks, smart speakers, receivers and TVs
+    - Lights: light strips, lamps and pendants
+    - Sensors: motion, door, leak, smoke and battery
+    - Hardware: bridges, routers, phones, doorbells and more
+    - They show in the app's tiles, Settings › Devices, device pages and search.
+  - **Brand logos:**
+    - Integrations, Add a device and device firmware updates show the brand's logo, from Home Assistant's brand images (the same ones Home Assistant shows).
+    - If they can't load, Wake shows its own icon.
+
 ## 1.1.5
 - Wake website 4.4.4: Settings › Integrations now has the settings Home Assistant has there.
   - **The list:**
