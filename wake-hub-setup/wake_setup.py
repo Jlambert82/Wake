@@ -8,7 +8,10 @@ Steps (each can be turned off in the add-on's options):
   3. daily automatic backups, keeping 7, with an encryption key so they can be restored
   4. renames the hub (wake.local)
   5. finishes Music Assistant's sign-up with Home Assistant
-  6. checks Home Assistant trusts Wake Gateway (recommended, not required)
+  6. opens Music Assistant's page on the home network (port 8095), so music services can be
+     signed in from the Wake app
+  7. puts the Wake chime in Home Assistant's media folder, for the speaker Test button in Wake
+  8. checks Home Assistant trusts Wake Gateway (recommended, not required)
 It never edits configuration.yaml or restarts Home Assistant: since 2026.8 Home Assistant keeps
 its HTTP settings in Settings › System › Network, and the gateway works with them as they are.
 It ends with a notification in Home Assistant listing what it did and anything left to do.
@@ -38,6 +41,8 @@ def _token():
 TOKEN = _token()
 OPTIONS = Path(os.environ.get("WAKE_OPTIONS", "/data/options.json"))
 CONFIG_DIR = Path(os.environ.get("WAKE_CONFIG_DIR", "/homeassistant"))
+MEDIA_DIR = Path(os.environ.get("WAKE_MEDIA_DIR", "/media"))
+CHIME = Path(os.environ.get("WAKE_CHIME", "/chime.mp3"))
 WAIT = float(os.environ.get("WAKE_WAIT_SCALE", "1"))   # tests shrink the waits
 
 MUSIC_ASSISTANT_REPO = "https://github.com/music-assistant/home-assistant-addon"
@@ -53,6 +58,8 @@ DEFAULTS = {
     "install_music_assistant": True,
     "attention_switch": True,
     "daily_backups": True,
+    "music_web_page": True,
+    "test_sound": True,
 }
 
 
@@ -327,10 +334,52 @@ async def finish_music_assistant(sup, ws, report):
             step = await sup.core("POST", f"/config/config_entries/flow/{flow['flow_id']}", {})
             if step and step.get("type") == "create_entry":
                 report.ok("Connected Music Assistant to Home Assistant")
-                report.fix("Open Music Assistant and add your music: Spotify, plus the AirPlay and Sonos players.")
+                report.fix("Connect your music: in the Wake app, open Settings › Music. Also add the AirPlay "
+                           "and Sonos players in Music Assistant's settings.")
                 return
         await asyncio.sleep(5 * WAIT)
     report.fix("Music Assistant is installed. In Settings › Devices & services, add the Music Assistant integration.")
+
+
+async def music_web_page(sup, report, slug):
+    """Music Assistant signs in to Spotify, Apple Music and others on its own page (port 8095).
+    As an add-on that port starts closed; open it on the home network so Wake can show the page."""
+    info = await sup.call("GET", f"/addons/{slug}/info")
+    if info.get("host_network"):
+        report.same("Music Assistant's page is on your network")
+        return
+    network = dict(info.get("network") or {})
+    if "8095/tcp" not in network:
+        report.same("Music Assistant's page (nothing to open)")
+        return
+    if network.get("8095/tcp") == 8095:
+        report.same("Music Assistant's page is on your network (port 8095)")
+        return
+    network["8095/tcp"] = 8095
+    await sup.call("POST", f"/addons/{slug}/options", {"network": network})
+    if info.get("state") == "started":
+        await sup.call("POST", f"/addons/{slug}/restart", timeout=300)
+    report.ok("Opened Music Assistant's page on your home network (port 8095), so you can connect "
+              "music services from the Wake app (Settings › Music)")
+
+
+def test_sound(report):
+    """The chime Wake plays when you tap Test on a speaker (media-source://media_source/local/wake/chime.mp3)."""
+    if not CHIME.exists():
+        report.fix("The Wake chime is missing from the add-on. Reinstall Wake Setup.")
+        return
+    target = MEDIA_DIR / "wake" / "chime.mp3"
+    data = CHIME.read_bytes()
+    if target.exists() and target.read_bytes() == data:
+        report.same("Wake chime for testing speakers")
+        return
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    except OSError as error:
+        report.fix(f"Couldn't save the Wake chime to the media folder ({error}). Speaker Test will use a voice if there is one.")
+        return
+    report.ok("Added the Wake chime to the media folder, for testing speakers in Wake")
 
 
 async def run(options):
@@ -355,6 +404,8 @@ async def run(options):
                     report.fix(f"Couldn't set Wake Gateway's ports: {error}")
         if options["install_status_light"]:
             await install_addon(sup, report, "Wake Status Light", {"Wake Status Light"}, ("_wake_status",))
+        if options.get("test_sound", True):
+            test_sound(report)
         music = None
         if options["install_music_assistant"]:
             try:
@@ -377,6 +428,12 @@ async def run(options):
                     await finish_music_assistant(sup, ws, report)
         except Exception as error:   # the socket is a nice-to-have; keep going
             report.fix(f"Couldn't reach Home Assistant's live connection: {error}")
+
+        if music and options.get("music_web_page", True):
+            try:
+                await music_web_page(sup, report, music)
+            except RuntimeError as error:
+                report.fix(f"Couldn't open Music Assistant's page on your network: {error}")
 
         if options.get("hub_name"):
             try:

@@ -77,7 +77,9 @@ async def handle(request):
         return ok()
     if path.startswith("/addons/") and path.endswith("/info"):
         slug = path.split("/")[2]
-        net = state["network"].get(slug, {"443/tcp": 443, "80/tcp": None} if slug.endswith("wake_gateway") else {})
+        default = ({"443/tcp": 443, "80/tcp": None} if slug.endswith("wake_gateway")
+                   else {"8095/tcp": None, "8097/tcp": 8097} if slug.endswith("music_assistant") else {})
+        net = state["network"].get(slug, default)
         return ok({"state": "started" if slug in state["running"] else "stopped", "network": net})
     if path.startswith("/addons/") and path.endswith("/restart"):
         state.setdefault("addon_restarts", []).append(path.split("/")[2])
