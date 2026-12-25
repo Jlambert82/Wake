@@ -1,11 +1,13 @@
 // One entity, full screen: all its controls, then the same settings Home Assistant has
 // (name, icon, entity ID, area, labels, voice assistants, enabled, visible, delete), plus Wake's own.
 
-import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.4.5";
-import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel, isSpeakerDuplicate } from "../data.js?v=4.4.5";
-import { deviceName, integrationNames } from "../store.js?v=4.4.5";
-import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.4.5";
-import { formatState } from "../states.js?v=4.4.5";
+import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.5.0";
+import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel, isSpeakerDuplicate } from "../data.js?v=4.5.0";
+import { deviceName, integrationNames } from "../store.js?v=4.5.0";
+import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.5.0";
+import { formatState } from "../states.js?v=4.5.0";
+import { lightPage } from "./light.js?v=4.5.0";
+import { isScreen } from "../screen.js?v=4.5.0";
 
 const SHOW_AS = {
   binary_sensor: [["", "Default"], ["door", "Door"], ["window", "Window"], ["garage_door", "Garage door"], ["opening", "Opening"], ["motion", "Motion"],
@@ -19,6 +21,8 @@ const SHOW_AS = {
 // mode "app": controls and Wake's own options. mode "settings": all of Home Assistant's settings for it.
 export async function entityPage(ctx, entityId, mode = "app") {
   const { hub } = ctx;
+  // Lights and switches get the app's own one-page screen.
+  if (mode === "app" && ["light", "switch", "input_boolean"].includes(entityId.split(".")[0])) return lightPage(ctx, entityId);
   const [data, nameOf, exposed] = await Promise.all([
     loadAll(hub), integrationNames(hub),
     hub.ws("homeassistant/expose_entity/list").then((r) => r?.exposed_entities || {}).catch(() => null),
@@ -181,6 +185,7 @@ export async function entityPage(ctx, entityId, mode = "app") {
     h("div", { class: "gr" }, h("span", { class: "lbl" }, "Enabled", h("small", {}, "Disabled entities are not added to Home Assistant.")), enabled),
     h("div", { class: "gr" }, h("span", { class: "lbl" }, "Visible", h("small", {}, "Hidden ones aren't shown in the Wake app or Home Assistant's dashboards. They still work in scenes and routines.")), visible));
 
+  if (appMode && isScreen()) return [head, hero];
   if (appMode) {
     return [
       head,

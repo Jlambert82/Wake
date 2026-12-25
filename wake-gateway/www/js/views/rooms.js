@@ -1,8 +1,8 @@
 // Rooms: room cubes on the photo. A room opens its kinds (Lights, Music…), and a kind opens its tiles.
 
-import { h, icon, sheet, field, busy, toast, confirmSheet, select, empty } from "../ui.js?v=4.4.5";
-import { loadAll, GROUPS, groupById, groupStatus, isOn, canToggle } from "../data.js?v=4.4.5";
-import { cube, tile, circle, displayState, entityHref } from "../tiles.js?v=4.4.5";
+import { h, icon, sheet, field, busy, toast, confirmSheet, select, empty } from "../ui.js?v=4.5.0";
+import { loadAll, GROUPS, groupById, groupStatus, isOn, canToggle } from "../data.js?v=4.5.0";
+import { cube, tile, circle, displayState, entityHref } from "../tiles.js?v=4.5.0";
 
 export async function rooms(ctx) {
   const { hub } = ctx;

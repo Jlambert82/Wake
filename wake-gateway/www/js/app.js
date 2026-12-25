@@ -1,27 +1,30 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.4.5";
-import { DemoHub } from "./demo.js?v=4.4.5";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.4.5";
-import { logo } from "./brand.js?v=4.4.5";
-import { welcome } from "./views/welcome.js?v=4.4.5";
-import { login } from "./views/login.js?v=4.4.5";
-import { home, activity } from "./views/home.js?v=4.4.5";
-import { addDevice } from "./views/add.js?v=4.4.5";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.4.5";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.4.5";
-import { people } from "./views/people.js?v=4.4.5";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.4.5";
-import { devicePage } from "./views/device.js?v=4.4.5";
-import { entityPage } from "./views/entity.js?v=4.4.5";
-import { scenes } from "./views/scenes.js?v=4.4.5";
-import { checkPage } from "./views/settings.js?v=4.4.5";
-import { searchResults } from "./views/search.js?v=4.4.5";
-import { updatesPage } from "./views/updates.js?v=4.4.5";
-import { sections, landing } from "./views/admin.js?v=4.4.5";
-import { security } from "./views/security.js?v=4.4.5";
-import { routineEditor } from "./views/routine.js?v=4.4.5";
-import { backdrop } from "./art.js?v=4.4.5";
+import { Hub } from "./ha.js?v=4.5.0";
+import { DemoHub } from "./demo.js?v=4.5.0";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.5.0";
+import { logo } from "./brand.js?v=4.5.0";
+import { welcome } from "./views/welcome.js?v=4.5.0";
+import { login } from "./views/login.js?v=4.5.0";
+import { home, activity } from "./views/home.js?v=4.5.0";
+import { addDevice } from "./views/add.js?v=4.5.0";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.5.0";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.5.0";
+import { people } from "./views/people.js?v=4.5.0";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.5.0";
+import { devicePage } from "./views/device.js?v=4.5.0";
+import { entityPage } from "./views/entity.js?v=4.5.0";
+import { scenes } from "./views/scenes.js?v=4.5.0";
+import { checkPage } from "./views/settings.js?v=4.5.0";
+import { searchResults } from "./views/search.js?v=4.5.0";
+import { updatesPage } from "./views/updates.js?v=4.5.0";
+import { sections, landing } from "./views/admin.js?v=4.5.0";
+import { security } from "./views/security.js?v=4.5.0";
+import { routineEditor } from "./views/routine.js?v=4.5.0";
+import { backdrop } from "./art.js?v=4.5.0";
+import { isScreen, pairScreen, offlineWatch } from "./screen.js?v=4.5.0";
+import { pairPage } from "./views/pair.js?v=4.5.0";
+import { startLive, clearWatchers } from "./tiles.js?v=4.5.0";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -40,7 +43,10 @@ const APP_SUB = {
   devices: ["Devices", devicesGroup, "devices", () => "#/devices"],
   activity: ["Activity", activity, "home", () => "#/home"],
   entity: ["Controls", (c, p) => entityPage(c, p, "app"), "devices", () => "#/devices"],
+  pair: ["Set up a screen", pairPage, "home", () => "#/home"],
 };
+const SCREEN = isScreen();
+if (SCREEN) document.body.classList.add("screen");
 // The Settings area: every section, plus pages reached from inside them.
 const SECTIONS = sections({
   people, areas: areasAdmin, add: addDevice, integrations, hardware, updates: updatesPage,
@@ -109,12 +115,14 @@ function hubProblemScreen(kind) {
   clear(root, h("div", { class: "onboard" }, h("div", { class: "onboard-card" },
     h("img", { src: "img/wake.svg", alt: "", width: 56, style: { display: "block", margin: "0 auto 12px" } }),
     ...body, h("div", { class: "actions" }, retry))));
+  // Nobody is there to press Try again on a wall screen, so it tries by itself.
+  if (SCREEN && kind === "offline") setTimeout(() => location.reload(), 15000);
 }
 
 async function pickHub() {
   const demoMeta = document.querySelector('meta[name="wake-demo"]')?.content;
   const demo = params.get("demo") ?? (demoMeta || null);
-  if (demo !== null) return new DemoHub({ fresh: demo === "fresh" });
+  if (demo !== null) return new DemoHub({ fresh: demo === "fresh", signedOut: demo === "signedout" });
   if (await servedByHub()) return new Hub(location.origin);
   // A link with ?hub= never connects on its own: someone could send a link that points
   // Wake at their own server to collect passwords. It only fills in the box below.
@@ -170,6 +178,11 @@ async function start() {
     if (!hub.loggedIn) return login(root, hub, { onDone: () => welcome(root, hub, { startAt: "home", onDone: enterApp }), onChangeHub: changeHub });
     return welcome(root, hub, { startAt: "home", onDone: enterApp });
   }
+  if (!hub.loggedIn && SCREEN) {
+    // A wall screen is set up by scanning a code with a phone, not by typing a password on it.
+    const password = () => login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
+    return pairScreen(root, hub, { onDone: () => { location.hash = "#/home"; shell(hub); }, onPassword: password });
+  }
   if (!hub.loggedIn) return login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
   shell(hub);
 }
@@ -220,8 +233,13 @@ function shell(hub) {
   const bar = h("div", { class: "tabbar-wrap" },
     h("a", { class: "gcircle", href: "#/devices/music", "aria-label": "Music" }, icon("note", 19)),
     h("nav", { class: "tabbar", "aria-label": "Main" }, tabs),
-    h("button", { class: "gcircle", type: "button", "aria-label": "Add", onclick: addMenu }, icon("plus", 20)));
+    SCREEN ? null : h("button", { class: "gcircle", type: "button", "aria-label": "Add", onclick: addMenu }, icon("plus", 20)));
   clear(root, h("a", { class: "skip", href: "#main", onclick: (e) => { e.preventDefault(); main.focus(); } }, "Skip to content"), shellEl, bar);
+
+  // Live updates: tiles and controls change as soon as anything changes at home.
+  startLive(hub).catch((e) => console.warn("Live updates unavailable:", e));
+  // If the hub goes away, say so, and carry on when it's back.
+  offlineWatch(hub, () => route());
 
   let leave = [];
   let token = 0;
@@ -232,9 +250,12 @@ function shell(hub) {
     const my = ++token;
     for (const fn of leave) { try { fn(); } catch (_) { /* ignore */ } }
     leave = [];
+    clearWatchers();
     let path = (location.hash.replace(/^#\/?/, "").split("?")[0]) || "home";
     let [id, ...rest] = path.split("/");
     if (ALIASES[id]) { location.replace(`#/${[ALIASES[id], ...rest].join("/")}`); return; }
+    // A wall screen has no Settings: those are changed from a phone or computer.
+    if (SCREEN && (id === "settings" || id === "pair")) { location.replace("#/home"); return; }
     const settingsMode = id === "settings";
     let page, title, current, backTo = null;
 
@@ -261,8 +282,13 @@ function shell(hub) {
     tabs.forEach((a) => (a.dataset.id === current && !settingsMode ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     document.title = `${title} · ${settingsMode ? "Wake Settings" : "Wake"}`;
 
+    let full = false;
     const ctx = {
       hub,
+      screen: SCREEN,
+      // A page drawn edge to edge with its own header (the light screen).
+      fullscreen: () => { full = true; },
+      back: () => (depth > 1 ? history.back() : (location.hash = backTo || "#/home")),
       go: (hash) => { location.hash = hash; },
       refresh: () => route(),
       onLeave: (fn) => leave.push(fn),
@@ -275,7 +301,7 @@ function shell(hub) {
       ? h("div", { class: "topbar" }, h("span", { class: "top-date" }, today),
         h("div", { class: "right" },
           h("a", { class: "gcircle sm", href: "#/activity", "aria-label": "Activity" }, icon("clock", 19)),
-          h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
+          SCREEN ? null : h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
       : h("div", { class: "topbar" },
         backTo ? h("button", { class: "gcircle sm", "aria-label": "Back", onclick: () => (depth > 1 ? history.back() : (location.hash = backTo)) }, icon("left", 20))
           : h("a", { class: "gcircle sm", href: "#/home", "aria-label": "Back to Wake" }, icon("left", 20)),
@@ -288,7 +314,9 @@ function shell(hub) {
     try {
       const nodes = await page(ctx);
       if (my !== token) return;
-      clear(main, top, nodes);
+      main.classList.toggle("fill", full);
+      document.body.classList.toggle("full", full);
+      clear(main, full ? null : top, nodes);
       window.scrollTo(0, keepScroll);
     } catch (e) {
       if (my !== token) return;

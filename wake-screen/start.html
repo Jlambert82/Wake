@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wake</title>
+<!-- Wake Screen start page. It lives on the screen itself, so it works even when the hub is off:
+     it waits until the hub answers, then opens Wake. Opened as start.html?hub=https://wake.local -->
+<style>
+  :root { color-scheme: light dark; --bg: #F2F2F7; --ink: #1D1D1F; --sub: #6E6E73; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --ink: #F5F5F7; --sub: #8E8E93; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); cursor: none; user-select: none; -webkit-user-select: none; }
+  body { display: grid; place-items: center; font: 16px/1.45 "DM Sans", -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 440px; padding: 24px; text-align: center; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; margin: 18px 0 8px; }
+  p { margin: 0 0 10px; color: var(--sub); }
+  .addr { font-size: 13px; }
+  .spin { display: inline-block; width: 18px; height: 18px; margin-top: 10px; border-radius: 50%; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--ink); animation: s .9s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  svg { width: 72px; height: auto; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 120 118" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="26" y1="6" x2="94" y2="120"><stop offset="0" stop-color="#3A8FD9"/><stop offset=".5" stop-color="#8E86EC"/><stop offset="1" stop-color="#F26FAE"/></linearGradient></defs><g transform="translate(10,2)"><path d="M60 17C63 36 84 53 84 76C84 97 69 108 50 108C31 108 16 97 16 76C16 54 39 39 51.5 24C54 21 55 18 56 15Q58 10.5 60 17Z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/><circle cx="42" cy="77" r="5" fill="url(#g)"/><circle cx="58" cy="77" r="5" fill="url(#g)"/><path d="M45.5 88.5Q50 91.5 54.5 88.5" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></g></svg>
+  <h1 id="t">Looking for your hub…</h1>
+  <p id="m">Wake opens as soon as the hub answers.</p>
+  <p class="addr" id="a"></p>
+  <span class="spin" aria-hidden="true"></span>
+</main>
+<script>
+  // Which hub: from ?hub=, only an http(s) address with no path.
+  var hub = (new URLSearchParams(location.search).get("hub") || "https://wake.local").replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s/?#]+$/.test(hub)) hub = "https://wake.local";
+  document.getElementById("a").textContent = hub.replace(/^https?:\/\//, "");
+  var tries = 0;
+  function say(title, text) {
+    document.getElementById("t").textContent = title;
+    document.getElementById("m").textContent = text;
+  }
+  function open() { location.replace(hub + "/?screen=1"); }
+  function check() {
+    tries += 1;
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; later(); } }, 6000);
+    fetch(hub + "/wake-ping?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      // 401: Home Assistant is answering. 404: an older Wake Gateway without the ping; it's up.
+      if (r.status === 401 || r.status === 200 || r.status === 404) return open();
+      say("The hub is starting up…", "This can take a few minutes after a restart or an update.");
+      setTimeout(check, 3000);
+    }).catch(function () {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      later();
+    });
+  }
+  function later() {
+    if (tries >= 3) say("Can't reach the hub", "Check that the hub is plugged in and this screen is on your Wi-Fi. Wake opens by itself when it's back.");
+    setTimeout(check, 3000);
+  }
+  check();
+</script>
+</body>
+</html>

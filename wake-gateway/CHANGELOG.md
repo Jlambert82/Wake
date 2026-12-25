@@ -1,3 +1,18 @@
+## 1.2.0
+- Wake website 4.5.0: wall screens, and light controls like the iPhone app.
+  - **Wall screens** (a Raspberry Pi with a touchscreen, opened as `https://<hub>/?screen=1`; see `wake-screen/`):
+    - **Set up by QR code:** the screen shows a code; scan it with a phone signed in as an owner or admin, pick the room, and the screen signs in by itself. Each screen gets its own account: not an admin, and only usable at home. Delete it in Settings › People to remove the screen.
+    - **Screen mode:** no Settings, + menu or setup chips; the screen's room shows first on Home.
+    - **Smoother scrolling:** no frosted-glass blur on screens (it made a Pi stutter), no text selection or pinch zoom.
+  - **Can't reach the hub:** if the connection drops for more than a few seconds, Wake says so and carries on by itself when the hub is back. A wall screen with the hub off at start-up tries again by itself.
+  - **Live updates:** tiles and controls change as soon as anything changes at home, from a phone, a wall switch or a routine.
+  - **Touch:** a finger that moves over a tile scrolls the page; it no longer switches the tile or opens it.
+  - **Light screen, like the iPhone app:** an ON pill, a tall bar that fills with the light's colour (drag it), Color and White along the bottom with the eight colour circles, Hue, Saturation, warm-to-cool, and effects as chips. Switches get the same clean screen with just the pill. The gear opens Show on Home, Shows in Wake as, more settings and History.
+  - A light comes on in its last colour straight away.
+- Gateway:
+  - **Screen setup drop box** (`/wake-pair/`, with nginx's njs module): holds a screen's sign-in, locked with a key that only the QR code and the phone have, for 10 minutes at most, in memory only. Only a signed-in phone can leave one; the screen can pick it up once.
+  - **`/wake-ping`** tells a screen's start page whether the hub is up, without any sign-in.
+
 ## 1.1.6
 - Wake website 4.4.5: a simpler Settings, search everything, and icons.
   - **Settings looks like iPhone Settings:**

@@ -1,12 +1,12 @@
 // One piece of hardware: every part of it (lights, switches, sensors…) with its control and
 // show/hide, plus everything Home Assistant knows about the device.
 
-import { haLink } from "../advanced.js?v=4.4.5";
-import { h, icon, toast, select, caps, empty, busy, field, confirmSheet } from "../ui.js?v=4.4.5";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.4.5";
-import { deviceName, updateDevice, integrationNames } from "../store.js?v=4.4.5";
-import { entityRow } from "../rows.js?v=4.4.5";
-import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.4.5";
+import { haLink } from "../advanced.js?v=4.5.0";
+import { h, icon, toast, select, caps, empty, busy, field, confirmSheet } from "../ui.js?v=4.5.0";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.5.0";
+import { deviceName, updateDevice, integrationNames } from "../store.js?v=4.5.0";
+import { entityRow } from "../rows.js?v=4.5.0";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.5.0";
 
 const SENSOR = new Set(["sensor", "binary_sensor", "event", "image", "weather", "device_tracker"]);
 const ORDER = ["light", "switch", "fan", "lock", "cover", "climate", "media_player", "camera", "valve", "siren", "vacuum"];
