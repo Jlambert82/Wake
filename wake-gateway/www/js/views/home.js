@@ -10,7 +10,8 @@ import { isScreen, screenRoom } from "../screen.js?v=4.5.0";
 export async function home(ctx) {
   const { hub } = ctx;
   const screen = isScreen();
-  const [data, found] = await Promise.all([loadAll(hub), screen ? [] : discovered(hub)]);
+  const locked = !!ctx.locked;   // a wall screen's own account: everyday controls only
+  const [data, found] = await Promise.all([loadAll(hub), locked ? [] : discovered(hub)]);
   const { home: hm } = data;
 
   const hour = new Date().getHours();
@@ -34,7 +35,7 @@ export async function home(ctx) {
   const updates = data.states.filter((st) => st.entity_id.startsWith("update.") && st.state === "on");
   const noRoom = data.controls.filter((i) => !i.area);
   // A wall screen only gets the everyday chip; setting things up happens on a phone.
-  const chips = screen ? h("div", { class: "chips", style: { marginBottom: "22px" } }, lightsOn.length ? allOff : null) : h("div", { class: "chips", style: { marginBottom: "22px" } },
+  const chips = locked ? h("div", { class: "chips", style: { marginBottom: "22px" } }, lightsOn.length ? allOff : null) : h("div", { class: "chips", style: { marginBottom: "22px" } },
     lightsOn.length ? allOff : null,
     found.length ? h("a", { class: "chip", href: "#/settings/add" }, icon("radar", 16), `Found nearby · ${found.length}`) : null,
     noRoom.length ? h("a", { class: "chip", href: "#/devices/noroom" }, icon("door", 16), `Not in a room · ${noRoom.length}`) : null,
@@ -53,7 +54,7 @@ export async function home(ctx) {
   return [
     h("div", { class: "photo-title home-title" },
       h("div", { class: "grow" }, h("h1", {}, hm.config.location_name || "Home"), h("p", {}, line)),
-      screen ? h("span", { class: "wake-spot" }, wakeLogo(66)) : h("a", { class: "wake-spot", href: "#/settings", "aria-label": "Settings" }, wakeLogo(66))),
+      locked ? h("span", { class: "wake-spot" }, wakeLogo(66)) : h("a", { class: "wake-spot", href: "#/settings", "aria-label": "Settings" }, wakeLogo(66))),
     chips,
     here.length ? [
       h("span", { class: "caps section-label" }, roomName),
@@ -66,11 +67,11 @@ export async function home(ctx) {
     h("span", { class: "caps section-label" }, "Pinned"),
     pinned.length
       ? h("div", { class: "grid tiles" }, pinned.map((i) => tile(hub, i)))
-      : screen ? h("div", { class: "card center-card" }, h("p", { class: "muted", style: { margin: 0 } }, "Pin devices from the Wake app on your phone and they show here."))
+      : locked ? h("div", { class: "card center-card" }, h("p", { class: "muted", style: { margin: 0 } }, "Pin devices from the Wake app on your phone and they show here."))
       : h("div", { class: "card center-card" },
         h("p", { class: "muted" }, "Pin the devices you use most and they show here, and first on the Wake app's Home."),
         h("a", { class: "btn primary", href: "#/devices" }, "Choose devices")),
-    !data.controls.length && !screen ? empty("bulb", "No devices yet", "Add your first switch, light or speaker.", h("a", { class: "btn primary", href: "#/settings/add" }, "Add device")) : null,
+    !data.controls.length && !locked ? empty("bulb", "No devices yet", "Add your first switch, light or speaker.", h("a", { class: "btn primary", href: "#/settings/add" }, "Add device")) : null,
   ];
 }
 

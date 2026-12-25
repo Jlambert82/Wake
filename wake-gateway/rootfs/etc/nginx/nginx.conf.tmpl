@@ -1,4 +1,6 @@
 # Wake Gateway: the only door into the hub from a browser or the Wake app.
+# The Wake page may also talk to a wall screen's own helper (wake-screen/helper.py) at http://127.0.0.1:8765,
+# which only exists on that screen; it sets the screen's brightness.
 # - HTTPS only (TLS 1.2 and 1.3), HTTP is sent to HTTPS
 # - Serves the Wake app; passes only the API and sign-in calls on to Home Assistant
 # - Limits how fast anyone can try to sign in, per device and for the whole hub
@@ -96,7 +98,7 @@ http {
 
         # Security headers on every answer
         %%HSTS%%
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host http://127.0.0.1:8765; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
@@ -267,7 +269,7 @@ http {
             limit_req zone=static_ip burst=100 nodelay;
             add_header Cache-Control "no-cache" always;
             %%HSTS%%
-            add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+            add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss://$host http://127.0.0.1:8765; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
             add_header X-Content-Type-Options "nosniff" always;
             add_header X-Frame-Options "DENY" always;
             add_header Referrer-Policy "no-referrer" always;

@@ -757,7 +757,7 @@ body.screen .glow { will-change: transform; }
 body.screen .glow .g1 { filter: none; }
 body.screen .tile, body.screen .cube, body.screen .countbox, body.screen .gcircle, body.screen .tab { transition: transform .12s; }
 body.screen .tile { min-height: 128px; }
-body.screen a[href^="#/settings"], body.screen a[href="#/devices/noroom"] { display: none !important; }
+body.screen-locked a[href^="#/settings"], body.screen-locked a[href="#/devices/noroom"] { display: none !important; }
 body.screen .tile .more { display: none; }
 @media (prefers-color-scheme: light) { body.screen { --tile-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); } }
 
@@ -852,3 +852,7 @@ main.fill { max-width: none !important; padding: 0 !important; margin: 0; min-he
 .offline-card { max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .offline-card h2 { font-size: 24px; margin-top: 10px; }
 .offline-card .loading { padding: 12px 0 0; }
+
+/* 4.5: a wall screen dimmed by Wake when its own brightness can't be set */
+#wake-dim { position: fixed; inset: 0; z-index: 70; background: #000; pointer-events: none; transition: opacity .15s; }
+.gr.stack input[type=range] { margin: 4px 0; }

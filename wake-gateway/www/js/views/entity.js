@@ -7,7 +7,6 @@ import { deviceName, integrationNames } from "../store.js?v=4.5.0";
 import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.5.0";
 import { formatState } from "../states.js?v=4.5.0";
 import { lightPage } from "./light.js?v=4.5.0";
-import { isScreen } from "../screen.js?v=4.5.0";
 
 const SHOW_AS = {
   binary_sensor: [["", "Default"], ["door", "Door"], ["window", "Window"], ["garage_door", "Garage door"], ["opening", "Opening"], ["motion", "Motion"],
@@ -185,7 +184,7 @@ export async function entityPage(ctx, entityId, mode = "app") {
     h("div", { class: "gr" }, h("span", { class: "lbl" }, "Enabled", h("small", {}, "Disabled entities are not added to Home Assistant.")), enabled),
     h("div", { class: "gr" }, h("span", { class: "lbl" }, "Visible", h("small", {}, "Hidden ones aren't shown in the Wake app or Home Assistant's dashboards. They still work in scenes and routines.")), visible));
 
-  if (appMode && isScreen()) return [head, hero];
+  if (appMode && ctx.locked) return [head, hero];
   if (appMode) {
     return [
       head,
