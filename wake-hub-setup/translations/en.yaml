@@ -17,3 +17,9 @@ configuration:
   daily_backups:
     name: Daily backups
     description: Backs up every day, keeps the last 7, and makes an encryption key so backups can be restored.
+  music_web_page:
+    name: Open Music Assistant's page on your network
+    description: Opens port 8095 so music services like Spotify and Apple Music can be signed in from the Wake app.
+  test_sound:
+    name: Add the Wake chime
+    description: Puts a short chime in the media folder. Wake plays it when you tap Test on a speaker.

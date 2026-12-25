@@ -1,5 +1,5 @@
 name: Wake Setup
-version: "1.1.0"
+version: "1.2.0"
 slug: wake_setup
 description: Gets a new hub ready for Wake in one run. Safe to run again.
 url: "https://github.com/Jlambert82/Wake/tree/main/wake-hub-setup"
@@ -11,11 +11,13 @@ startup: once
 boot: manual
 # It installs add-ons, renames the hub and sets up backups, so it needs the Supervisor's
 # full access. It runs once and then stops. It only reads configuration.yaml (never edits it).
+# It writes one file to the media folder: the chime Wake plays when you test a speaker.
 hassio_api: true
 hassio_role: admin
 homeassistant_api: true
 map:
   - homeassistant_config:ro
+  - media:rw
 options:
   hub_name: wake
   trusted_proxies: true
@@ -24,6 +26,8 @@ options:
   install_music_assistant: true
   attention_switch: true
   daily_backups: true
+  music_web_page: true
+  test_sound: true
 schema:
   hub_name: "match(^[a-zA-Z0-9-]{0,40}$)?"
   trusted_proxies: bool
@@ -32,3 +36,5 @@ schema:
   install_music_assistant: bool
   attention_switch: bool
   daily_backups: bool
+  music_web_page: bool
+  test_sound: bool
