@@ -234,6 +234,7 @@ export class Hub {
         } else if (msg.type === "auth_ok") {
           resolve(ws);
           this._resubscribe();
+          this._status("up");
         } else if (msg.type === "auth_invalid") {
           reject(new HubError("Your session ended. Please sign in again.", "auth"));
         } else if (msg.type === "result") {
@@ -249,6 +250,7 @@ export class Hub {
       };
       ws.onclose = () => {
         this._wsReady = null;
+        this._status("down");
         for (const p of this._pending.values()) p.reject(new HubError("Lost connection to the hub", "closed"));
         this._pending.clear();
         // Try to reconnect if anyone is still listening.
@@ -307,6 +309,25 @@ export class Hub {
       this._pending.set(id, { resolve() {}, reject() {} });
       this._ws.send(JSON.stringify({ id, type: s.type, ...s.data }));
     }
+  }
+
+  // Tell the app when the live connection drops ("down") or comes back ("up").
+  onStatus(cb) { this._statusCbs = [...(this._statusCbs || []), cb]; }
+  _status(kind) { for (const cb of this._statusCbs || []) { try { cb(kind); } catch (_) { /* ignore */ } } }
+
+  // Screen setup (Wake Gateway): leave the sign-in for a screen, encrypted, under its code.
+  async pairPut(id, blob) {
+    const res = await fetch(`${this.base}/wake-pair/${id}`, {
+      method: "POST", headers: { Authorization: `Bearer ${await this.accessToken()}`, "Content-Type": "text/plain" }, body: blob,
+    });
+    if (!res.ok) throw new HubError(res.status === 404 ? "This hub's Wake Gateway is too old for screen setup. Update it in Settings › Add-ons." : friendlyStatus(res.status, `The hub said no (${res.status})`), "http", res.status);
+  }
+  // A screen waiting to be set up asks for its sign-in (null until someone approves it).
+  async pairGet(id) {
+    const res = await fetch(`${this.base}/wake-pair/${id}`, { cache: "no-store", credentials: "omit" });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new HubError(`Hub returned ${res.status}`, "http", res.status);
+    return res.text();
   }
 
   callService(domain, service, service_data = {}) {

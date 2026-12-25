@@ -1,14 +1,16 @@
 // Home: greeting on the photo, quick chips, scenes, pinned devices first, then anything that needs a look.
 
-import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.4.5";
-import { loadAll, isOn } from "../data.js?v=4.4.5";
-import { discovered } from "../store.js?v=4.4.5";
-import { tile } from "../tiles.js?v=4.4.5";
-import { sceneCard } from "./scenes.js?v=4.4.5";
+import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.5.0";
+import { loadAll, isOn } from "../data.js?v=4.5.0";
+import { discovered } from "../store.js?v=4.5.0";
+import { tile } from "../tiles.js?v=4.5.0";
+import { sceneCard } from "./scenes.js?v=4.5.0";
+import { isScreen, screenRoom } from "../screen.js?v=4.5.0";
 
 export async function home(ctx) {
   const { hub } = ctx;
-  const [data, found] = await Promise.all([loadAll(hub), discovered(hub)]);
+  const screen = isScreen();
+  const [data, found] = await Promise.all([loadAll(hub), screen ? [] : discovered(hub)]);
   const { home: hm } = data;
 
   const hour = new Date().getHours();
@@ -31,7 +33,8 @@ export async function home(ctx) {
   const broken = hm.entries.filter((e) => ["setup_error", "setup_retry", "migration_error"].includes(e.state));
   const updates = data.states.filter((st) => st.entity_id.startsWith("update.") && st.state === "on");
   const noRoom = data.controls.filter((i) => !i.area);
-  const chips = h("div", { class: "chips", style: { marginBottom: "22px" } },
+  // A wall screen only gets the everyday chip; setting things up happens on a phone.
+  const chips = screen ? h("div", { class: "chips", style: { marginBottom: "22px" } }, lightsOn.length ? allOff : null) : h("div", { class: "chips", style: { marginBottom: "22px" } },
     lightsOn.length ? allOff : null,
     found.length ? h("a", { class: "chip", href: "#/settings/add" }, icon("radar", 16), `Found nearby · ${found.length}`) : null,
     noRoom.length ? h("a", { class: "chip", href: "#/devices/noroom" }, icon("door", 16), `Not in a room · ${noRoom.length}`) : null,
@@ -41,13 +44,21 @@ export async function home(ctx) {
 
   const scenes = data.states.filter((s) => s.entity_id.startsWith("scene.")).slice(0, 6);
   const pinned = data.controls.filter((i) => i.pinned);
+  // The screen's own room, first (chosen when it was set up).
+  const roomId = screen ? screenRoom() : null;
+  const roomName = roomId ? data.areaName(roomId) : null;
+  const here = roomName ? data.controls.filter((i) => i.area === roomId) : [];
 
   // Title row like the app: home name and greeting on the left, Wake on the right (tap: Settings).
   return [
     h("div", { class: "photo-title home-title" },
       h("div", { class: "grow" }, h("h1", {}, hm.config.location_name || "Home"), h("p", {}, line)),
-      h("a", { class: "wake-spot", href: "#/settings", "aria-label": "Settings" }, wakeLogo(66))),
+      screen ? h("span", { class: "wake-spot" }, wakeLogo(66)) : h("a", { class: "wake-spot", href: "#/settings", "aria-label": "Settings" }, wakeLogo(66))),
     chips,
+    here.length ? [
+      h("span", { class: "caps section-label" }, roomName),
+      h("div", { class: "grid tiles" }, here.map((i) => tile(hub, i))),
+    ] : null,
     scenes.length ? [
       h("span", { class: "caps section-label" }, "Scenes"),
       h("div", { class: "scene-row" }, scenes.map((s) => sceneCard(hub, s))),
@@ -55,10 +66,11 @@ export async function home(ctx) {
     h("span", { class: "caps section-label" }, "Pinned"),
     pinned.length
       ? h("div", { class: "grid tiles" }, pinned.map((i) => tile(hub, i)))
+      : screen ? h("div", { class: "card center-card" }, h("p", { class: "muted", style: { margin: 0 } }, "Pin devices from the Wake app on your phone and they show here."))
       : h("div", { class: "card center-card" },
         h("p", { class: "muted" }, "Pin the devices you use most and they show here, and first on the Wake app's Home."),
         h("a", { class: "btn primary", href: "#/devices" }, "Choose devices")),
-    !data.controls.length ? empty("bulb", "No devices yet", "Add your first switch, light or speaker.", h("a", { class: "btn primary", href: "#/settings/add" }, "Add device")) : null,
+    !data.controls.length && !screen ? empty("bulb", "No devices yet", "Add your first switch, light or speaker.", h("a", { class: "btn primary", href: "#/settings/add" }, "Add device")) : null,
   ];
 }
 

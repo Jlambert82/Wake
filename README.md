@@ -27,6 +27,7 @@ Nothing has to be changed in Home Assistant's own settings. For the best setup, 
 | `wake-hub-setup` | Wake Setup | Gets a new hub ready for Wake in one run. Safe to run again. |
 | `wake-gateway` | Wake Gateway | Serves the Wake website over HTTPS and guards Home Assistant's sign-in |
 | `wake-status` | Wake Status Light | Drives the blink(1) status light (add this folder when it's ready) |
+| `wake-screen` | (not an add-on) | Turns a Raspberry Pi with a touchscreen into a Wake wall screen. See its README. |
 
 The Wake website lives inside the gateway, in `wake-gateway/www`. Don't add a separate website
 folder at the top level: Home Assistant treats every top-level folder with a `config.yaml` as an add-on.
@@ -35,6 +36,12 @@ folder at the top level: Home Assistant treats every top-level folder with a `co
 
 Raise its `version` in its `config.yaml` every time you change it, or hubs won't see the update,
 and add a line to its `CHANGELOG.md`.
+
+## Testing the gateway and wall screens without a hub
+
+`tests/gateway_pair_test.sh` checks the screen-setup drop box and `/wake-ping` against nginx with njs and
+a pretend Home Assistant. `tests/screen_test.py` runs the wall screen in Chrome (QR setup, touch
+scrolling, "Can't reach the hub", the light screen) against the demo hub. Each file says how to run it.
 
 ## Testing Wake Setup without a hub
 

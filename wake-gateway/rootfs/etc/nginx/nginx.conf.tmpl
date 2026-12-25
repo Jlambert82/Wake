@@ -5,6 +5,8 @@
 # - Limits connections, request sizes and slow requests so one device can't tie it up
 # Values in %%...%% are filled in by run.sh at start-up.
 
+load_module /usr/lib/nginx/modules/ngx_http_js_module.so;   # njs, for screen setup (wake_pair.js)
+
 worker_processes auto;
 pid /run/nginx.pid;
 error_log /dev/stderr warn;
@@ -46,6 +48,10 @@ http {
     limit_req_status 429;
     limit_conn_status 429;
     limit_req_log_level warn;
+
+    # ---- Screen setup by QR code (wake_pair.js): locked boxes, in memory, 10 minutes at most ----
+    js_import wake_pair from /etc/nginx/wake_pair.js;
+    js_shared_dict_zone zone=pairs:256k timeout=600s evict;
 
     map $http_upgrade $connection_upgrade {
         default upgrade;
@@ -195,6 +201,49 @@ http {
             proxy_read_timeout 30m;
             proxy_send_timeout 30m;
             proxy_pass http://homeassistant;
+        }
+
+        # -- Setting up a wall screen by QR code (see wake_pair.js) --
+        location ~ "^/wake-pair/(?<pair_id>[A-Za-z0-9_-]{22})$" {
+            limit_except GET POST { deny all; }
+            limit_req zone=api_ip burst=20 nodelay;
+            client_max_body_size 4k;
+            client_body_buffer_size 4k;
+            client_body_in_single_buffer on;
+            js_content wake_pair.handle;
+        }
+        # Is the phone signed in? (Asked by wake_pair.js; only its sign-in header is passed on.)
+        location = /wake-pair-check {
+            internal;
+            proxy_method GET;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Content-Type "";
+            proxy_pass http://homeassistant/api/;
+        }
+
+        # -- For a wall screen's start page (a file on the screen itself), before it opens Wake:
+        #    is the hub up? 401 means Home Assistant is answering; 502/504 means it isn't yet.
+        #    Readable from any page, and it never carries a sign-in. --
+        location = /wake-ping {
+            limit_except GET { deny all; }
+            limit_req zone=static_ip burst=20 nodelay;
+            proxy_method GET;
+            proxy_pass_request_body off;
+            proxy_set_header Authorization "";
+            proxy_set_header Cookie "";
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 5s;
+            proxy_intercept_errors on;
+            error_page 502 503 504 = @ping_down;
+            add_header Access-Control-Allow-Origin "*" always;
+            add_header Cache-Control "no-store" always;
+            proxy_pass http://homeassistant/api/;
+        }
+        location @ping_down {
+            add_header Access-Control-Allow-Origin "*" always;
+            add_header Cache-Control "no-store" always;
+            return 503;
         }
 
         # -- The rest of the API (every call needs a valid sign-in token) --

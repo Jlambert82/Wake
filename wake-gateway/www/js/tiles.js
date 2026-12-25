@@ -1,9 +1,9 @@
 // Wake setup — GlassTile, Cube and CountBox from the app, plus the app's state wording.
 
-import { h, icon, toast, KIND_STYLE } from "./ui.js?v=4.4.5";
-import { groupById, isOn, canToggle, domainOf } from "./data.js?v=4.4.5";
-import { formatState } from "./states.js?v=4.4.5";
-import { deviceIconName, deviceIconFor, brandIcon } from "./icons.js?v=4.4.5";
+import { h, icon, toast, KIND_STYLE } from "./ui.js?v=4.5.0";
+import { groupById, isOn, canToggle, domainOf } from "./data.js?v=4.5.0";
+import { formatState } from "./states.js?v=4.5.0";
+import { deviceIconName, deviceIconFor, brandIcon } from "./icons.js?v=4.5.0";
 
 // Link to an entity: its controls in the app, or its settings when you're in Settings.
 export const entityHref = (id) => `${location.hash.startsWith("#/settings") ? "#/settings/entity/" : "#/entity/"}${encodeURIComponent(id)}`;
@@ -62,6 +62,42 @@ export async function refreshItem(hub, item) {
   return item;
 }
 
+// ---------- light memory ----------
+// Each light's last colour and brightness, kept on this device, so turning it on shows
+// that colour straight away instead of waiting for Home Assistant (like the app).
+const MEMORY_KEY = "wakeLightMemory";
+let memory = null;
+const mem = () => { if (!memory) { try { memory = JSON.parse(localStorage.getItem(MEMORY_KEY) || "{}"); } catch (_) { memory = {}; } } return memory; };
+export function remember(st) {
+  const a = st?.attributes;
+  if (!st?.entity_id?.startsWith("light.") || st.state !== "on" || !a) return;
+  const keep = {};
+  for (const k of ["brightness", "rgb_color", "hs_color", "color_mode", "color_temp_kelvin"]) if (a[k] != null) keep[k] = a[k];
+  const m = mem();
+  if (JSON.stringify(m[st.entity_id]) === JSON.stringify(keep)) return;
+  m[st.entity_id] = keep;
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(m)); } catch (_) { /* storage full or off */ }
+}
+export const recall = (id) => mem()[id] || {};
+
+// ---------- live updates ----------
+// Everything on screen that shows a device registers here, and redraws when Home Assistant
+// says it changed (from a phone, a switch on the wall, a routine). Cleared on every page change.
+const watchers = new Map();
+export function watch(id, fn) {
+  if (!watchers.has(id)) watchers.set(id, new Set());
+  watchers.get(id).add(fn);
+}
+export function clearWatchers() { watchers.clear(); }
+export function startLive(hub) {
+  return hub.subscribeEvents("state_changed", (ev) => {
+    const d = ev?.data;
+    const fns = d && watchers.get(d.entity_id);
+    if (!fns || !d.new_state) return;
+    for (const fn of fns) { try { fn(d.new_state); } catch (_) { /* keep going */ } }
+  });
+}
+
 // One device on glass. Tap switches it (or opens it if it doesn't switch);
 // press and hold, or the ⋯ button, opens all its controls.
 export function tile(hub, item, { room, open } = {}) {
@@ -69,6 +105,7 @@ export function tile(hub, item, { room, open } = {}) {
   const openIt = open || (() => { location.hash = `#/entity/${encodeURIComponent(item.id)}`; });
   const draw = () => {
     const on = isOn(item.st);
+    if (on) remember(item.st);
     el.classList.toggle("on", on);
     el.classList.toggle("offline", item.st?.state === "unavailable");
     el.style.setProperty("--k", itemColor(item));
@@ -82,30 +119,44 @@ export function tile(hub, item, { room, open } = {}) {
       h("button", { class: "more", "aria-label": `All controls for ${item.name}`, onclick: (e) => { e.stopPropagation(); openIt(); } }, icon("more", 18)));
   };
   draw();
+  watch(item.id, (st) => { item.st = st; draw(); });
 
   const toggle = async () => {
     if (!canToggle(item)) return openIt();
     const next = !isOn(item.st);
-    item.st = { ...item.st, state: next ? "on" : "off" };
+    // A light comes on in its last colour straight away, like the app.
+    item.st = { ...item.st, state: next ? "on" : "off", attributes: { ...(item.st?.attributes || {}), ...(next && item.domain === "light" ? recall(item.id) : {}) } };
     draw();
     try { await power(hub, item, next); } catch (e) { toast(e.message, "error"); }
     setTimeout(async () => { try { await refreshItem(hub, item); draw(); } catch (_) { /* keep */ } }, 700);
   };
 
-  // tap vs press-and-hold (0.35s, like the app)
+  // tap vs press-and-hold (0.35s, like the app). A finger that moves is scrolling the page,
+  // not pressing the tile, so moving more than a few pixels cancels both.
   let timer = null;
   let held = false;
+  let start = null;
+  let moved = false;
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".more")) return;
     held = false;
-    timer = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(10); openIt(); }, 350);
+    moved = false;
+    start = [e.clientX, e.clientY];
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (moved) return; held = true; if (navigator.vibrate) navigator.vibrate(10); openIt(); }, 350);
   });
-  const cancel = () => clearTimeout(timer);
+  el.addEventListener("pointermove", (e) => {
+    if (!start || moved) return;
+    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8) { moved = true; clearTimeout(timer); }
+  });
+  const cancel = () => { clearTimeout(timer); start = null; };
   el.addEventListener("pointerup", cancel);
   el.addEventListener("pointerleave", cancel);
+  el.addEventListener("pointercancel", () => { moved = true; cancel(); });
   el.addEventListener("click", (e) => {
     if (e.target.closest(".more")) return;
     if (held) { held = false; return; }
+    if (moved) { moved = false; return; }
     toggle();
   });
   el.addEventListener("contextmenu", (e) => { e.preventDefault(); clearTimeout(timer); openIt(); });

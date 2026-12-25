@@ -2,15 +2,25 @@
 // Same interface as Hub in ha.js. Nothing here talks to a network.
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function hsToRgb([hue, sat]) {
+  const s = sat / 100, f = (n) => { const k = (n + hue / 60) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+function rgbToHs([r, g, b]) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let hue = 0;
+  if (d) hue = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round((hue * 60 + 360) % 360), mx ? Math.round((d / mx) * 100) : 0];
+}
 let nextId = 100;
 const uid = (p) => `${p}_${nextId++}`;
 
 export class DemoHub {
-  constructor({ fresh = false } = {}) {
+  constructor({ fresh = false, signedOut = false } = {}) {
     this.demo = true;
     this.base = "demo";
     this.fresh = fresh;
-    this._loggedIn = !fresh;
+    this._loggedIn = !fresh && !signedOut;
     this._eventSubs = [];
     this._flows = new Map();
     this._appCreds = [];
@@ -78,6 +88,29 @@ export class DemoHub {
   async onboardFinish() { await wait(200); this.fresh = false; }
 
   async callService(domain, service, data) { return this.ws("call_service", { domain, service, service_data: data }); }
+
+  // Connection status, like Hub.onStatus. window.__wakeDemoDrop(ms) pretends the hub went away.
+  onStatus(cb) {
+    this._statusCbs = [...(this._statusCbs || []), cb];
+    window.__wakeDemoDrop = (ms = 6000) => {
+      this._down = true;
+      for (const f of this._statusCbs) f("down");
+      setTimeout(() => { this._down = false; for (const f of this._statusCbs) f("up"); }, ms);
+    };
+  }
+  // Screen setup: a pretend gateway store, shared between tabs of this browser.
+  async pairPut(id, blob) {
+    await wait(200);
+    const all = JSON.parse(localStorage.getItem("wakeDemoPairs") || "{}");
+    all[id] = blob;
+    localStorage.setItem("wakeDemoPairs", JSON.stringify(all));
+  }
+  async pairGet(id) {
+    const all = JSON.parse(localStorage.getItem("wakeDemoPairs") || "{}");
+    const v = all[id] ?? null;
+    if (v) { delete all[id]; localStorage.setItem("wakeDemoPairs", JSON.stringify(all)); }
+    return v;
+  }
 
   // ---------- WebSocket commands ----------
   async ws(type, d = {}) {
@@ -577,9 +610,9 @@ export class DemoHub {
         st = pick(2) ? "on" : "off";
         const color = /floor|bedside|patio|string/.test(e.entity_id);
         attributes = color
-          ? { supported_color_modes: ["color_temp", "hs"], min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 }
+          ? { supported_color_modes: ["color_temp", "hs"], min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, effect_list: /string/.test(e.entity_id) ? ["Candle", "Rainbow", "Breathe"] : undefined, effect: null }
           : { supported_color_modes: ["brightness"] };
-        if (st === "on") Object.assign(attributes, color ? { brightness: 180, color_mode: "hs", rgb_color: [255, 150, 60], color_temp_kelvin: null } : { brightness: 60 + pick(190), color_mode: "brightness" });
+        if (st === "on") Object.assign(attributes, color ? { brightness: 180, color_mode: "hs", rgb_color: [255, 150, 60], hs_color: [27, 76], color_temp_kelvin: null } : { brightness: 60 + pick(190), color_mode: "brightness" });
         break;
       }
       case "switch": st = pick(2) ? "on" : "off"; break;
@@ -621,12 +654,19 @@ export class DemoHub {
       const e = this.state.entities.find((x) => x.entity_id === id);
       if (!e) continue;
       const cur = this._stateOf(e);
-      const set = (state, attrs = {}) => this._states.set(id, { ...cur, state, attributes: { ...cur.attributes, ...attrs }, last_changed: new Date().toISOString() });
+      const set = (state, attrs = {}) => {
+        const next = { ...cur, state, attributes: { ...cur.attributes, ...attrs }, last_changed: new Date().toISOString() };
+        this._states.set(id, next);
+        // Like Home Assistant: everyone watching hears about the change a moment later.
+        setTimeout(() => this._emit("state_changed", { entity_id: id, old_state: cur, new_state: { ...next, attributes: { ...next.attributes, friendly_name: this._friendly(e) } } }), 150);
+      };
       if (service === "turn_on" && domain === "light") {
         const a = { brightness: cur.attributes.brightness || 204 };
         if (data.brightness_pct != null) a.brightness = Math.round(data.brightness_pct * 2.55);
-        if (data.rgb_color) Object.assign(a, { rgb_color: data.rgb_color, color_mode: "hs" });
-        if (data.color_temp_kelvin) Object.assign(a, { color_temp_kelvin: data.color_temp_kelvin, color_mode: "color_temp" });
+        if (data.rgb_color) Object.assign(a, { rgb_color: data.rgb_color, hs_color: rgbToHs(data.rgb_color), color_mode: "hs", color_temp_kelvin: null });
+        if (data.hs_color) Object.assign(a, { hs_color: data.hs_color, rgb_color: hsToRgb(data.hs_color), color_mode: "hs", color_temp_kelvin: null });
+        if (data.color_temp_kelvin) Object.assign(a, { color_temp_kelvin: data.color_temp_kelvin, rgb_color: [255, 214, 170], color_mode: "color_temp" });
+        if (data.effect) a.effect = data.effect;
         set("on", a);
       } else if (service === "turn_on" && domain === "media_player") set("idle");
       else if (service === "turn_on") set(domain === "script" ? "off" : "on");
