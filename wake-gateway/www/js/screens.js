@@ -1,0 +1,86 @@
+// Wall screens, kept in Home Assistant so the Wake app, this site and routines can all see and
+// change them.
+//
+// Each screen has a short tag (like "kitchen_k3f9") and two helpers named after it, in the
+// screen's room:
+//   input_number.wake_screen_<tag>_brightness   5–100 %
+//   input_select.wake_screen_<tag>_appearance   Auto / Light / Dark
+// The screen follows them as they change, and its own menu changes them too.
+// The screen signs in with its own Home Assistant user, "Wake screen <tag>". Wake never shows
+// that user as a person: to people it's simply the screen.
+
+export const SCREEN_USER = "Wake screen ";
+export const isScreenUser = (u) => (u?.name || "").startsWith(SCREEN_USER);
+export const APPEARANCES = ["Auto", "Light", "Dark"];
+const NUM = /^input_number\.wake_screen_([a-z0-9_]+)_brightness$/;
+
+export const brightnessId = (tag) => `input_number.wake_screen_${tag}_brightness`;
+export const appearanceId = (tag) => `input_select.wake_screen_${tag}_appearance`;
+
+const randomText = (n, abc = "abcdefghijkmnopqrstuvwxyz23456789") =>
+  Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => abc[x % abc.length]).join("");
+export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 20) || "screen";
+
+// Make a screen: its sign-in and its two helpers. Needs an owner or admin.
+// Returns what the screen needs to sign in (handed over locked, see screen.js).
+export async function createScreen(hub, { name, room }) {
+  const tag = `${slug(name.replace(/\bscreen\b/i, "")) || "screen"}_${randomText(4)}`;
+  const username = `screen_${tag}`;
+  const password = randomText(32, "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789");
+  const made = [];
+  try {
+    const user = (await hub.ws("config/auth/create", { name: `${SCREEN_USER}${tag}`, group_ids: ["system-users"], local_only: true })).user;
+    made.push(() => hub.ws("config/auth/delete", { user_id: user.id }));
+    await hub.ws("config/auth_provider/homeassistant/create", { user_id: user.id, username, password });
+    await hub.ws("input_number/create", { name: `wake screen ${tag} brightness`, min: 5, max: 100, step: 1, mode: "slider", unit_of_measurement: "%", icon: "mdi:brightness-6", initial: 100 });
+    made.push(() => hub.ws("input_number/delete", { input_number_id: `wake_screen_${tag}_brightness` }));
+    await hub.ws("input_select/create", { name: `wake screen ${tag} appearance`, options: APPEARANCES, icon: "mdi:theme-light-dark", initial: "Auto" });
+    made.push(() => hub.ws("input_select/delete", { input_select_id: `wake_screen_${tag}_appearance` }));
+    await nameAndPlace(hub, tag, name, room);
+    return { tag, u: username, p: password, name, room: room || null };
+  } catch (e) {
+    for (const undo of made.reverse()) await undo().catch(() => {});
+    throw e;
+  }
+}
+
+// Names them after the screen and puts them in its room. They're hidden from device lists
+// (Wake shows them under Settings › Screens instead), but routines can still use them.
+async function nameAndPlace(hub, tag, name, room) {
+  await hub.ws("config/entity_registry/update", { entity_id: brightnessId(tag), name: `${name} brightness`, area_id: room || null, hidden_by: "user" });
+  await hub.ws("config/entity_registry/update", { entity_id: appearanceId(tag), name: `${name} appearance`, area_id: room || null, hidden_by: "user" });
+}
+
+// Every screen, from Home Assistant's entity list and states.
+export async function listScreens(hub) {
+  const [reg, states] = await Promise.all([hub.ws("config/entity_registry/list"), hub.ws("get_states")]);
+  const stateOf = (id) => states.find((s) => s.entity_id === id);
+  return reg.filter((e) => NUM.test(e.entity_id)).map((e) => {
+    const tag = e.entity_id.match(NUM)[1];
+    const bright = stateOf(e.entity_id);
+    const look = stateOf(appearanceId(tag));
+    const label = e.name || bright?.attributes?.friendly_name || "Wall screen";
+    return {
+      tag,
+      name: label.replace(/\s*brightness$/i, "") || "Wall screen",
+      area: e.area_id || null,
+      brightness: bright && !isNaN(+bright.state) ? +bright.state : null,
+      appearance: look?.state && APPEARANCES.includes(look.state) ? look.state : "Auto",
+      online: bright?.state !== "unavailable",
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const renameScreen = (hub, s, name) => nameAndPlace(hub, s.tag, name, s.area);
+export const moveScreen = (hub, s, room) => nameAndPlace(hub, s.tag, s.name, room);
+export const setScreenBrightness = (hub, tag, value) => hub.callService("input_number", "set_value", { entity_id: brightnessId(tag), value: Math.round(value) });
+export const setScreenAppearance = (hub, tag, look) => hub.callService("input_select", "select_option", { entity_id: appearanceId(tag), option: look });
+
+// Remove a screen: its sign-in (so it's signed out) and its helpers.
+export async function removeScreen(hub, s) {
+  const users = await hub.ws("config/auth/list").catch(() => []);
+  const user = users.find((u) => u.name === `${SCREEN_USER}${s.tag}`);
+  if (user) await hub.ws("config/auth/delete", { user_id: user.id });
+  await hub.ws("input_number/delete", { input_number_id: `wake_screen_${s.tag}_brightness` }).catch(() => {});
+  await hub.ws("input_select/delete", { input_select_id: `wake_screen_${s.tag}_appearance` }).catch(() => {});
+}

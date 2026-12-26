@@ -21,6 +21,7 @@ export class DemoHub {
     this.base = "demo";
     this.fresh = fresh;
     this._loggedIn = !fresh && !signedOut;
+    window.__wakeDemoHub = this;   // for tests: lets a test play "the Wake app changed something"
     this._eventSubs = [];
     this._flows = new Map();
     this._appCreds = [];
@@ -343,6 +344,9 @@ export class DemoHub {
           const obj = slug(d.name);
           const e = { ...entity(m[1], obj, null, m[1], null, d.name), config_entry_id: null, unique_id: obj };
           s.entities.push(e);
+          // Numbers and lists start with a value, like Home Assistant's.
+          if (m[1] === "input_number") this._states.set(`input_number.${obj}`, { entity_id: `input_number.${obj}`, state: String(d.initial ?? d.min ?? 0), attributes: { min: d.min, max: d.max, step: d.step, mode: d.mode, unit_of_measurement: d.unit_of_measurement, friendly_name: d.name }, last_changed: new Date().toISOString() });
+          if (m[1] === "input_select") this._states.set(`input_select.${obj}`, { entity_id: `input_select.${obj}`, state: d.initial ?? d.options[0], attributes: { options: d.options, friendly_name: d.name }, last_changed: new Date().toISOString() });
           return { id: obj, ...d };
         }
         if (m && m[2] === "delete") {
@@ -697,6 +701,8 @@ export class DemoHub {
       else if (service === "toggle") set(cur.state === "on" ? "off" : "on");
       else if (service === "set_temperature") set(cur.state, { temperature: data.temperature });
       else if (service === "set_hvac_mode") set(data.hvac_mode);
+      else if (service === "set_value" && domain === "input_number") set(String(data.value));
+      else if (service === "select_option") set(data.option);
       else if (service === "set_cover_position") set(data.position > 0 ? "open" : "closed", { current_position: data.position });
       else if (service === "stop_cover") set(cur.state);
       else if (service === "set_percentage") set(data.percentage > 0 ? "on" : "off", { percentage: data.percentage });

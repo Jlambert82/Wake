@@ -1,6 +1,7 @@
 // People: household logins (Home Assistant users plus a person for each).
 
-import { h, icon, sheet, field, busy, toast, confirmSheet, setError } from "../ui.js?v=4.5.0";
+import { h, icon, sheet, field, busy, toast, confirmSheet, setError } from "../ui.js?v=4.6.0";
+import { isScreenUser } from "../screens.js?v=4.6.0";
 
 const ADMIN = "system-admin";
 const MEMBER = "system-users";
@@ -8,7 +9,8 @@ const MEMBER = "system-users";
 export async function people(ctx) {
   const { hub } = ctx;
   const [users, me] = await Promise.all([hub.ws("config/auth/list"), hub.ws("auth/current_user").catch(() => null)]);
-  const list = users.filter((u) => !u.system_generated).sort((a, b) => (b.is_owner - a.is_owner) || a.name.localeCompare(b.name));
+  // Wall screens sign in as their own user, but they aren't people: they're under Settings › Screens.
+  const list = users.filter((u) => !u.system_generated && !isScreenUser(u)).sort((a, b) => (b.is_owner - a.is_owner) || a.name.localeCompare(b.name));
 
   const role = (u) => (u.is_owner ? "Owner" : u.group_ids?.includes(ADMIN) ? "Admin" : "Member");
 

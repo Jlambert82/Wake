@@ -1,31 +1,32 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.5.0";
-import { DemoHub } from "./demo.js?v=4.5.0";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.5.0";
-import { logo } from "./brand.js?v=4.5.0";
-import { welcome } from "./views/welcome.js?v=4.5.0";
-import { login } from "./views/login.js?v=4.5.0";
-import { home, activity } from "./views/home.js?v=4.5.0";
-import { addDevice } from "./views/add.js?v=4.5.0";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.5.0";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.5.0";
-import { people } from "./views/people.js?v=4.5.0";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.5.0";
-import { devicePage } from "./views/device.js?v=4.5.0";
-import { entityPage } from "./views/entity.js?v=4.5.0";
-import { scenes } from "./views/scenes.js?v=4.5.0";
-import { checkPage } from "./views/settings.js?v=4.5.0";
-import { searchResults } from "./views/search.js?v=4.5.0";
-import { updatesPage } from "./views/updates.js?v=4.5.0";
-import { sections, landing } from "./views/admin.js?v=4.5.0";
-import { security } from "./views/security.js?v=4.5.0";
-import { routineEditor } from "./views/routine.js?v=4.5.0";
-import { backdrop } from "./art.js?v=4.5.0";
-import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen } from "./screen.js?v=4.5.0";
-import { applyTheme } from "./appearance.js?v=4.5.0";
-import { pairPage } from "./views/pair.js?v=4.5.0";
-import { startLive, clearWatchers } from "./tiles.js?v=4.5.0";
+import { Hub } from "./ha.js?v=4.6.0";
+import { DemoHub } from "./demo.js?v=4.6.0";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.0";
+import { logo } from "./brand.js?v=4.6.0";
+import { welcome } from "./views/welcome.js?v=4.6.0";
+import { login } from "./views/login.js?v=4.6.0";
+import { home, activity } from "./views/home.js?v=4.6.0";
+import { addDevice } from "./views/add.js?v=4.6.0";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.0";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.0";
+import { people } from "./views/people.js?v=4.6.0";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.6.0";
+import { devicePage } from "./views/device.js?v=4.6.0";
+import { entityPage } from "./views/entity.js?v=4.6.0";
+import { scenes } from "./views/scenes.js?v=4.6.0";
+import { checkPage } from "./views/settings.js?v=4.6.0";
+import { searchResults } from "./views/search.js?v=4.6.0";
+import { updatesPage } from "./views/updates.js?v=4.6.0";
+import { sections, landing } from "./views/admin.js?v=4.6.0";
+import { security } from "./views/security.js?v=4.6.0";
+import { routineEditor } from "./views/routine.js?v=4.6.0";
+import { backdrop } from "./art.js?v=4.6.0";
+import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.0";
+import { applyTheme } from "./appearance.js?v=4.6.0";
+import { pairPage } from "./views/pair.js?v=4.6.0";
+import { wallScreens } from "./views/wallscreens.js?v=4.6.0";
+import { startLive, clearWatchers } from "./tiles.js?v=4.6.0";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -52,7 +53,7 @@ applyTheme();
 // The Settings area: every section, plus pages reached from inside them.
 const SECTIONS = sections({
   people, areas: areasAdmin, add: addDevice, integrations, hardware, updates: updatesPage,
-  hidden: (c) => devicesGroup(c, "hidden"), security,
+  hidden: (c) => devicesGroup(c, "hidden"), security, screens: wallScreens,
 });
 const SETTINGS_SUB = {
   entity: ["Entity", (c, p) => entityPage(c, p, "settings"), "entities"],
@@ -196,7 +197,7 @@ async function shell(hub) {
   const admin = !me || !!(me.is_admin || me.is_owner);
   const LOCKED = SCREEN && !admin;
   document.body.classList.toggle("screen-locked", LOCKED);
-  if (SCREEN) { applyDim(); setupFullscreen(); }
+  if (SCREEN) { applyDim(); setupFullscreen(); await followScreenControls(hub); }
   const main = h("main", { id: "main", tabindex: "-1" });
   const frame = h("div", { class: "content" });
   const shellEl = h("div", { class: "shell" });
@@ -312,7 +313,7 @@ async function shell(hub) {
         h("div", { class: "right" },
           h("a", { class: "gcircle sm", href: "#/activity", "aria-label": "Activity" }, icon("clock", 19)),
           SCREEN ? h("button", { class: "gcircle sm", type: "button", "aria-label": "Screen settings",
-            onclick: () => screenMenu({ admin, onSignOut: async () => { await hub.logout(); location.hash = ""; start(); } }) }, icon("settings", 19))
+            onclick: () => screenMenu({ hub, admin, onSignOut: async () => { await hub.logout(); location.hash = ""; start(); } }) }, icon("settings", 19))
             : h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
       : h("div", { class: "topbar" },
         backTo ? h("button", { class: "gcircle sm", "aria-label": "Back", onclick: () => (depth > 1 ? history.back() : (location.hash = backTo)) }, icon("left", 20))
