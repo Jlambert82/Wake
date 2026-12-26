@@ -3,14 +3,16 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.5.0";
-import { theme, setTheme } from "./appearance.js?v=4.5.0";
-import { backdrop } from "./art.js?v=4.5.0";
-import qrcode from "./vendor/qrcode.js?v=4.5.0";
+import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.0";
+import { theme, setTheme } from "./appearance.js?v=4.6.0";
+import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.0";
+import { backdrop } from "./art.js?v=4.6.0";
+import qrcode from "./vendor/qrcode.js?v=4.6.0";
 
 const FLAG = "wakeScreen";
 const ROOM = "wakeScreenRoom";
 const NAME = "wakeScreenName";
+const TAG = "wakeScreenTag";   // which screen this is in Home Assistant (see screens.js)
 
 function store(key, value) {
   try {
@@ -33,6 +35,7 @@ export function isScreen() {
 }
 export const screenRoom = () => store(ROOM);
 export const screenName = () => store(NAME);
+export const screenTag = () => store(TAG);
 
 // ---------- QR codes ----------
 
@@ -97,7 +100,7 @@ export function pairScreen(root, hub, { onDone, onPassword }) {
   const card = h("div", { class: "onboard-card pair-card" },
     h("div", { class: "pair-logo" }, wakeLogo(64)),
     h("h1", {}, "Set up this screen"),
-    h("p", { class: "lead" }, "Point your phone's camera at this code, then choose the room. You'll need to be signed in to Wake as the home's owner."),
+    h("p", { class: "lead" }, "Scan this code with the Wake app (Settings › Screens › Add a Screen) or your phone's camera, then choose the room."),
     qrBox, status,
     h("p", { class: "hint center" }, passwordBtn));
   clear(root, h("div", { class: "onboard" }, backdrop(), card));
@@ -125,6 +128,7 @@ export function pairScreen(root, hub, { onDone, onPassword }) {
         if (step.type !== "create_entry") throw new Error("The hub didn't accept the screen's sign-in. Scan the code again.");
         store(ROOM, creds.room || null);
         store(NAME, creds.name || null);
+        store(TAG, creds.tag || null);
         alive = false;
         return onDone();
       }
@@ -193,6 +197,38 @@ async function helper(method, value) {
   } catch (_) { return { kind: "none" }; } finally { clearTimeout(t); }
 }
 
+// Set the screen's brightness: its real backlight through the helper when it can, otherwise
+// Wake dims the picture.
+let brightKind = null;
+async function applyBrightness(v) {
+  if (brightKind === null) brightKind = (await helper("GET")).kind || "none";
+  if (brightKind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); }
+  else { store(DIM, null); applyDim(); helper("POST", v); }
+}
+
+// The screen follows its controls in Home Assistant (changed from the Wake app, this menu or a
+// routine): brightness, Light / Dark, and which room it's in.
+export async function followScreenControls(hub) {
+  const tag = screenTag();
+  if (!tag) return;
+  const apply = (st) => {
+    if (!st) return;
+    if (st.entity_id === brightnessId(tag) && !isNaN(+st.state)) applyBrightness(+st.state);
+    if (st.entity_id === appearanceId(tag) && ["Auto", "Light", "Dark"].includes(st.state)) {
+      const want = st.state.toLowerCase();
+      if (theme() !== want) setTheme(want);
+    }
+  };
+  try {
+    const [states, reg] = await Promise.all([hub.ws("get_states"), hub.ws("config/entity_registry/list")]);
+    apply(states.find((s) => s.entity_id === brightnessId(tag)));
+    apply(states.find((s) => s.entity_id === appearanceId(tag)));
+    const e = reg.find((x) => x.entity_id === brightnessId(tag));
+    if (e) { store(ROOM, e.area_id || null); store(NAME, (e.name || "").replace(/\s*brightness$/i, "") || screenName()); }
+  } catch (_) { /* keep the last settings */ }
+  hub.subscribeEvents("state_changed", (ev) => apply(ev?.data?.new_state)).catch(() => {});
+}
+
 // When the screen's real brightness can't be set, Wake dims the picture instead.
 export function applyDim() {
   const v = Number(store(DIM) || 100);
@@ -211,13 +247,14 @@ export function setupFullscreen() {
   document.addEventListener("pointerdown", again, { once: true, capture: true });
 }
 
-export function screenMenu({ admin, onSignOut }) {
+export function screenMenu({ hub, admin, onSignOut }) {
   const s = sheet(screenName() || "This screen");
+  const tag = screenTag();
   // Appearance
   const seg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Appearance" },
     [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) => {
       const r = h("input", { type: "radio", name: "wake-theme", value: v, checked: theme() === v });
-      r.addEventListener("change", () => setTheme(v));
+      r.addEventListener("change", () => { setTheme(v); if (tag) setScreenAppearance(hub, tag, v[0].toUpperCase() + v.slice(1)).catch(() => {}); });
       return h("label", {}, r, h("span", {}, label));
     }));
   // Brightness
@@ -235,9 +272,12 @@ export function screenMenu({ admin, onSignOut }) {
   let pending = null;
   range.addEventListener("input", () => {
     const v = Number(range.value);
-    if (kind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); return; }
+    if (kind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); }
     clearTimeout(pending);
-    pending = setTimeout(() => helper("POST", v), 120);
+    pending = setTimeout(() => {
+      if (kind !== "none") helper("POST", v);
+      if (tag) setScreenBrightness(hub, tag, v).catch(() => {});   // so the Wake app shows it too
+    }, 150);
   });
   // Full screen
   const canFull = document.fullscreenEnabled && !kiosk();
@@ -257,6 +297,6 @@ export function screenMenu({ admin, onSignOut }) {
       canFull ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("grid", 16)), h("span", { class: "lbl" }, "Full screen", h("small", {}, "Hide the Pi's desktop and title bar")), full) : null),
     h("section", { class: "group glass" },
       admin ? h("a", { class: "gr", href: "#/settings", onclick: () => s.close() }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings"), icon("chevron", 18)) : null,
-      !admin ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings", h("small", {}, "This screen's account can't change settings. Sign out and sign in as an owner to use them here."))) : null,
+      !admin ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings", h("small", {}, "Change this screen from the Wake app, or sign out here and sign in as an owner."))) : null,
       h("button", { class: "gr danger", type: "button", onclick: () => { s.close(); onSignOut(); } }, "Sign out of this screen")));
 }

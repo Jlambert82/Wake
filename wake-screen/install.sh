@@ -135,7 +135,7 @@ Restart the Pi to start it:  sudo reboot
 
 The screen then shows a QR code. Scan it with your phone, while signed in to Wake
 as the home's owner, and choose the room. The screen signs in by itself.
-(Or tap "Sign in with a password instead" to use your own account, with Settings.)
+(Or tap "Sign in with a password instead" to sign in as yourself, with Settings.)
 
 The gear at the top of Wake has Light/Dark, brightness and full screen.
 DONE

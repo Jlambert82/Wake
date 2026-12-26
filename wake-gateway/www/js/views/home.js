@@ -1,11 +1,11 @@
 // Home: greeting on the photo, quick chips, scenes, pinned devices first, then anything that needs a look.
 
-import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.5.0";
-import { loadAll, isOn } from "../data.js?v=4.5.0";
-import { discovered } from "../store.js?v=4.5.0";
-import { tile } from "../tiles.js?v=4.5.0";
-import { sceneCard } from "./scenes.js?v=4.5.0";
-import { isScreen, screenRoom } from "../screen.js?v=4.5.0";
+import { h, icon, toast, busy, empty, wakeLogo, spinner } from "../ui.js?v=4.6.0";
+import { loadAll, isOn } from "../data.js?v=4.6.0";
+import { discovered } from "../store.js?v=4.6.0";
+import { tile } from "../tiles.js?v=4.6.0";
+import { sceneCard } from "./scenes.js?v=4.6.0";
+import { isScreen, screenRoom } from "../screen.js?v=4.6.0";
 
 export async function home(ctx) {
   const { hub } = ctx;

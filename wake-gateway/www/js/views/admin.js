@@ -1,14 +1,14 @@
 // Wake setup — the Settings area. Everything Home Assistant's own Settings has, in plain words.
 // The Wake app part (Home, Rooms, Devices, Scenes) stays for using the home; this part is for setting it up.
 
-import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md, wakeLogo } from "../ui.js?v=4.5.0";
-import { searchResults } from "./search.js?v=4.5.0";
-import { loadAll, domainOf, setVisible } from "../data.js?v=4.5.0";
-import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.5.0";
-import { circle, displayState } from "../tiles.js?v=4.5.0";
-import { formatState } from "../states.js?v=4.5.0";
+import { h, clear, icon, toast, busy, select, field, sheet, confirmSheet, empty, spinner, caps, md, wakeLogo } from "../ui.js?v=4.6.0";
+import { searchResults } from "./search.js?v=4.6.0";
+import { loadAll, domainOf, setVisible } from "../data.js?v=4.6.0";
+import { VERSION, deviceName, integrationNames, humanize, flowStrings } from "../store.js?v=4.6.0";
+import { circle, displayState } from "../tiles.js?v=4.6.0";
+import { formatState } from "../states.js?v=4.6.0";
 
-import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.5.0";
+import { haLink, haUrl, isAdvanced, setAdvanced } from "../advanced.js?v=4.6.0";
 // ---------- small building blocks ----------
 
 export function head(title, desc, ...actions) {
@@ -931,6 +931,7 @@ export function sections(views) {
     ["people", "People", "Who can sign in", "users", views.people, "Home", "#0A84FF"],
     ["areas", "Rooms and floors", "Where things are", "door", views.areas, "Home", "#FF9F0A"],
     ["security", "Security", "Two-step sign-in and signed-in devices", "shield", views.security, "Home", "#30D158"],
+    ["screens", "Screens", "Wall screens around the home", "grid", views.screens, "Home", "#64D2FF"],
     ["add", "Add a device", "Find and set up new devices", "plus", views.add, "Devices", "#0A84FF"],
     ["devices", "Devices", "Every piece of hardware", "device", views.hardware, "Devices", "#5E5CE6"],
     ["integrations", "Integrations", "Brands, bridges and accounts", "puzzle", views.integrations, "Devices", "#BF5AF2"],

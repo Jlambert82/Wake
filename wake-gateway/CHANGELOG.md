@@ -1,3 +1,10 @@
+## 1.3.0
+- Wake website 4.6.0: wall screens are managed like the rest of the home.
+  - **Settings › Screens:** every wall screen, with its name, room, brightness, Light / Dark, and Remove.
+  - **Each screen's brightness and Light / Dark live in Home Assistant** (two helpers in the screen's room, hidden from device lists), so the Wake app, this site and routines (like "dim the screens at night") can change them, and the screen follows straight away. Its own menu changes them too.
+  - **No more "account":** a screen just signs itself in. Screens no longer show up in People or in the Security page's count of people.
+  - The setup code on a screen says it can be scanned with the Wake app.
+
 ## 1.2.1
 - Wall screens: Wake opens in a window by default, and the screen menu (the gear) has Light / Dark / Auto, brightness, full screen and Wake Settings for owners. (These were added after 1.2.0 shipped, so 1.2.0 hubs didn't get them.)
 

@@ -2,8 +2,8 @@
 // Two-step sign-in, signed-in devices, and a short checklist of how safe the hub is.
 // Everything here uses Home Assistant's own sign-in system underneath.
 
-import { h, clear, icon, toast, busy, field, sheet, confirmSheet, empty } from "../ui.js?v=4.5.0";
-import { head } from "./admin.js?v=4.5.0";
+import { h, clear, icon, toast, busy, field, sheet, confirmSheet, empty } from "../ui.js?v=4.6.0";
+import { head } from "./admin.js?v=4.6.0";
 
 const when = (t) => (t ? new Date(t).toLocaleString() : "Never");
 const DAY = 86_400_000;
@@ -34,7 +34,7 @@ export async function security(ctx) {
   ]);
   const totp = (me.mfa_modules || []).find((m) => m.id === "totp");
   const mfaOn = !!totp?.enabled;
-  const people = (users || []).filter((u) => !u.system_generated);
+  const people = (users || []).filter((u) => !u.system_generated && !(u.name || "").startsWith("Wake screen "));
   const admins = people.filter((u) => u.is_owner || (u.group_ids || []).includes("system-admin"));
   const coreUpdate = states.find((s) => s.entity_id === "update.home_assistant_core_update");
   const https = hub.demo || location.protocol === "https:" || hub.base.startsWith("https:");

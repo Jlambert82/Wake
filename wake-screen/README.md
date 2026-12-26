@@ -39,11 +39,12 @@ curl -fsSL https://raw.githubusercontent.com/Jlambert82/Wake/main/wake-screen/in
 3. Choose the room the screen is in, and tap **Set up screen**.
 4. The screen signs in by itself and shows that room's devices first.
 
-Or tap **Sign in with a password instead** and use your own owner account, which keeps Settings on the screen.
+Or tap **Sign in with a password instead** and sign in as yourself, which keeps Settings on the screen.
 
-The screen gets its own account (named after the room). It can switch lights and run scenes, but
-it isn't an admin and can't be used away from home. To remove a screen, delete its account in
-Wake › Settings › People.
+The screen signs itself in. It can switch lights and run scenes, but it can't change settings or be
+used away from home. Change its name, room, brightness and Light / Dark, or remove it, in
+Wake › Settings › Screens (and in the Wake app). Routines can change its brightness and look too:
+they're the helpers named after the screen, in its room.
 
 ## What's on the Pi
 
