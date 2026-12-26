@@ -57,7 +57,11 @@
     });
   }
   function later() {
-    if (tries >= 3) say("Can't reach the hub", "Check that the hub is plugged in and this screen is on your Wi-Fi. Wake opens by itself when it's back.");
+    // Some Chromium versions don't let a page saved on this Pi check the hub at all, even when
+    // it's fine. So after a few tries, open Wake anyway: if the hub really is off, Chromium
+    // keeps retrying its own error page, and Wake opens when the hub is back.
+    if (tries >= 3) return open();
+    if (tries >= 2) say("Can't reach the hub", "Check that the hub is plugged in and this screen is on your Wi-Fi. Wake opens by itself when it's back.");
     setTimeout(check, 3000);
   }
   check();
