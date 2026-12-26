@@ -1,32 +1,32 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.6.1";
-import { DemoHub } from "./demo.js?v=4.6.1";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.1";
-import { logo } from "./brand.js?v=4.6.1";
-import { welcome } from "./views/welcome.js?v=4.6.1";
-import { login } from "./views/login.js?v=4.6.1";
-import { home, activity } from "./views/home.js?v=4.6.1";
-import { addDevice } from "./views/add.js?v=4.6.1";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.1";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.1";
-import { people } from "./views/people.js?v=4.6.1";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.6.1";
-import { devicePage } from "./views/device.js?v=4.6.1";
-import { entityPage } from "./views/entity.js?v=4.6.1";
-import { scenes } from "./views/scenes.js?v=4.6.1";
-import { checkPage } from "./views/settings.js?v=4.6.1";
-import { searchResults } from "./views/search.js?v=4.6.1";
-import { updatesPage } from "./views/updates.js?v=4.6.1";
-import { sections, landing } from "./views/admin.js?v=4.6.1";
-import { security } from "./views/security.js?v=4.6.1";
-import { routineEditor } from "./views/routine.js?v=4.6.1";
-import { backdrop } from "./art.js?v=4.6.1";
-import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.1";
-import { applyTheme } from "./appearance.js?v=4.6.1";
-import { pairPage } from "./views/pair.js?v=4.6.1";
-import { wallScreens } from "./views/wallscreens.js?v=4.6.1";
-import { startLive, clearWatchers } from "./tiles.js?v=4.6.1";
+import { Hub } from "./ha.js?v=4.6.2";
+import { DemoHub } from "./demo.js?v=4.6.2";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.2";
+import { logo } from "./brand.js?v=4.6.2";
+import { welcome } from "./views/welcome.js?v=4.6.2";
+import { login } from "./views/login.js?v=4.6.2";
+import { home, activity } from "./views/home.js?v=4.6.2";
+import { addDevice } from "./views/add.js?v=4.6.2";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.2";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.2";
+import { people } from "./views/people.js?v=4.6.2";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.6.2";
+import { devicePage } from "./views/device.js?v=4.6.2";
+import { entityPage } from "./views/entity.js?v=4.6.2";
+import { scenes } from "./views/scenes.js?v=4.6.2";
+import { checkPage } from "./views/settings.js?v=4.6.2";
+import { searchResults } from "./views/search.js?v=4.6.2";
+import { updatesPage } from "./views/updates.js?v=4.6.2";
+import { sections, landing } from "./views/admin.js?v=4.6.2";
+import { security } from "./views/security.js?v=4.6.2";
+import { routineEditor } from "./views/routine.js?v=4.6.2";
+import { backdrop } from "./art.js?v=4.6.2";
+import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.2";
+import { applyTheme } from "./appearance.js?v=4.6.2";
+import { pairPage } from "./views/pair.js?v=4.6.2";
+import { wallScreens } from "./views/wallscreens.js?v=4.6.2";
+import { startLive, clearWatchers } from "./tiles.js?v=4.6.2";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -162,6 +162,16 @@ function connectScreen() {
   url.focus();
 }
 
+const REMOVED = "This screen was removed in Settings. Scan the code to set it up again.";
+// A wall screen is set up by scanning a code with a phone, or by signing in with a password.
+// Either way it starts afresh afterwards, so nothing from before is left running.
+function screenSetup(hub, notice) {
+  const fresh = () => { location.hash = "#/home"; location.reload(); };
+  const code = () => pairScreen(root, hub, { onDone: fresh, onPassword: password, notice });
+  const password = () => login(root, hub, { onDone: fresh, onCode: () => { notice = undefined; code(); } });
+  code();
+}
+
 async function start(notice) {
   window.__wakeStarted = true;
   clear(root, h("div", { class: "onboard" }, spinner("Connecting to your hub…")));
@@ -181,11 +191,7 @@ async function start(notice) {
     if (!hub.loggedIn) return login(root, hub, { onDone: () => welcome(root, hub, { startAt: "home", onDone: enterApp }), onChangeHub: changeHub });
     return welcome(root, hub, { startAt: "home", onDone: enterApp });
   }
-  if (!hub.loggedIn && SCREEN) {
-    // A wall screen is set up by scanning a code with a phone, not by typing a password on it.
-    const password = () => login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
-    return pairScreen(root, hub, { onDone: () => { location.hash = "#/home"; shell(hub); }, onPassword: password, notice });
-  }
+  if (!hub.loggedIn && SCREEN) return screenSetup(hub, notice);
   if (!hub.loggedIn) return login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
   shell(hub);
 }
@@ -194,6 +200,8 @@ async function shell(hub) {
   // On a wall screen, Settings is only for an owner or admin account; a screen's own account
   // (set up by QR code) gets the everyday controls.
   const me = await hub.ws("auth/current_user").catch(() => null);
+  // The hub turned this sign-in away while starting up (a removed screen, an ended session).
+  if (!hub.loggedIn) return SCREEN ? screenSetup(hub, REMOVED) : start();
   const admin = !me || !!(me.is_admin || me.is_owner);
   const LOCKED = SCREEN && !admin;
   document.body.classList.toggle("screen-locked", LOCKED);
@@ -252,7 +260,11 @@ async function shell(hub) {
   offlineWatch(hub, {
     onBack: () => route(),
     // Signed out by the hub: a screen that was removed goes back to its setup code.
-    onSignedOut: () => { location.hash = ""; start(SCREEN ? "This screen was removed in Settings. Scan the code to set it up again." : undefined); },
+    onSignedOut: () => {
+      // Straight to the setup code (no "Connecting…" page in between).
+      if (SCREEN) return screenSetup(hub, REMOVED);
+      location.hash = ""; start();
+    },
   });
 
   let leave = [];
