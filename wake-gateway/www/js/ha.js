@@ -72,10 +72,13 @@ export class Hub {
   async accessToken() {
     if (!this.tokens) throw new HubError("Not signed in", "auth");
     if (Date.now() > this.tokens.expires - 60_000) {
-      const t = await this._token({
-        grant_type: "refresh_token",
-        refresh_token: this.tokens.refresh_token,
-      });
+      let t;
+      try {
+        t = await this._token({ grant_type: "refresh_token", refresh_token: this.tokens.refresh_token });
+      } catch (e) {
+        if (e.kind === "auth") this._signedOut();   // the sign-in was removed (like a screen taken out of Settings)
+        throw e;
+      }
       this._saveTokens(t);
     }
     return this.tokens.access_token;
@@ -236,6 +239,7 @@ export class Hub {
           this._resubscribe();
           this._status("up");
         } else if (msg.type === "auth_invalid") {
+          this._signedOut();
           reject(new HubError("Your session ended. Please sign in again.", "auth"));
         } else if (msg.type === "result") {
           const p = this._pending.get(msg.id);
@@ -311,7 +315,15 @@ export class Hub {
     }
   }
 
-  // Tell the app when the live connection drops ("down") or comes back ("up").
+  // The hub no longer accepts this sign-in: forget it and tell the app ("signedout").
+  _signedOut() {
+    if (!this.tokens) return;
+    this.tokens = null;
+    saveTokens(this.base, null);
+    this._status("signedout");
+  }
+
+  // Tell the app when the live connection drops ("down"), comes back ("up") or the sign-in was removed ("signedout").
   onStatus(cb) { this._statusCbs = [...(this._statusCbs || []), cb]; }
   _status(kind) { for (const cb of this._statusCbs || []) { try { cb(kind); } catch (_) { /* ignore */ } } }
 

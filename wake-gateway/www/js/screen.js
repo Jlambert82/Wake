@@ -3,16 +3,18 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.0";
-import { theme, setTheme } from "./appearance.js?v=4.6.0";
-import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.0";
-import { backdrop } from "./art.js?v=4.6.0";
-import qrcode from "./vendor/qrcode.js?v=4.6.0";
+import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.1";
+import { theme, setTheme } from "./appearance.js?v=4.6.1";
+import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.1";
+import { backdrop } from "./art.js?v=4.6.1";
+import qrcode from "./vendor/qrcode.js?v=4.6.1";
 
 const FLAG = "wakeScreen";
 const ROOM = "wakeScreenRoom";
 const NAME = "wakeScreenName";
 const TAG = "wakeScreenTag";   // which screen this is in Home Assistant (see screens.js)
+const LOCAL = "wakeScreenLocal";   // the Pi's own start page (helper.py), when Wake was opened from it
+const LOCAL_PAGE = "http://127.0.0.1:8765/";
 
 function store(key, value) {
   try {
@@ -31,8 +33,11 @@ export function isScreen() {
   if (p === "1") store(FLAG, "1");
   if (p === "0") store(FLAG, null);
   screen = store(FLAG) === "1";
+  // Opened from the Pi's own start page: it can take over when the network is gone.
+  if (new URLSearchParams(location.search).get("local") === "1") store(LOCAL, "1");
   return screen;
 }
+const hasLocalPage = () => store(LOCAL) === "1";
 export const screenRoom = () => store(ROOM);
 export const screenName = () => store(NAME);
 export const screenTag = () => store(TAG);
@@ -91,7 +96,7 @@ export const pairLink = (key) => `${location.origin}${location.pathname}#/pair/$
 
 const CODE_MINUTES = 10;
 
-export function pairScreen(root, hub, { onDone, onPassword }) {
+export function pairScreen(root, hub, { onDone, onPassword, notice }) {
   let alive = true;
   let key, id, made;
   const qrBox = h("div", { class: "qr-box" });
@@ -99,6 +104,7 @@ export function pairScreen(root, hub, { onDone, onPassword }) {
   const passwordBtn = h("button", { class: "linkish", type: "button", onclick: () => { alive = false; onPassword(); } }, "Sign in with a password instead");
   const card = h("div", { class: "onboard-card pair-card" },
     h("div", { class: "pair-logo" }, wakeLogo(64)),
+    notice ? h("div", { class: "banner subtle", style: { textAlign: "left", marginBottom: "14px" } }, icon("info", 18), h("span", {}, notice)) : null,
     h("h1", {}, "Set up this screen"),
     h("p", { class: "lead" }, "Scan this code with the Wake app (Settings › Screens › Add a Screen) or your phone's camera, then choose the room."),
     qrBox, status,
@@ -151,28 +157,44 @@ export function pairScreen(root, hub, { onDone, onPassword }) {
 
 // Covers the page while the live connection is down for more than a few seconds,
 // and goes away by itself when the hub is back (then the page is reloaded with fresh states).
-export function offlineWatch(hub, onBack) {
+// - No network at all: says so ("No Wi-Fi") instead of blaming the hub.
+// - On a wall screen opened from the Pi's own start page: after 20 seconds it hands over to
+//   that page, which keeps working without the hub and can change the Wi-Fi.
+// - The hub no longer accepts this sign-in (the screen was removed): onSignedOut.
+export function offlineWatch(hub, { onBack, onSignedOut }) {
   let timer = null;
+  let handover = null;
   let cover = null;
   let downSince = 0;
+  const words = () => navigator.onLine === false
+    ? ["No Wi-Fi", "This device isn't connected to a network. Wake carries on by itself when it's back."]
+    : ["Can't reach the hub", "Check that the hub is plugged in and your Wi-Fi is working. Wake carries on by itself as soon as the hub is back."];
+  const title = h("h2", {});
+  const text = h("p", { class: "muted" });
+  const draw = () => { const [t, p] = words(); title.textContent = t; text.textContent = p; if (cover) cover.setAttribute("aria-label", t); };
   const show = () => {
-    cover = h("div", { class: "offline-cover", role: "alertdialog", "aria-live": "assertive", "aria-label": "Can't reach the hub" },
-      h("div", { class: "offline-card" },
-        wakeLogo(58),
-        h("h2", {}, "Can't reach the hub"),
-        h("p", { class: "muted" }, "Check that the hub is plugged in and your Wi-Fi is working. Wake carries on by itself as soon as the hub is back."),
-        spinner("Trying again…")));
+    cover = h("div", { class: "offline-cover", role: "alertdialog", "aria-live": "assertive" },
+      h("div", { class: "offline-card" }, wakeLogo(58), title, text, spinner("Trying again…")));
+    draw();
     document.body.append(cover);
+    if (isScreen() && hasLocalPage()) handover = setTimeout(() => { location.href = LOCAL_PAGE; }, 20000);
+  };
+  window.addEventListener("offline", draw);
+  window.addEventListener("online", draw);
+  const hide = () => {
+    clearTimeout(timer); timer = null;
+    clearTimeout(handover); handover = null;
+    if (cover) { cover.remove(); cover = null; }
   };
   hub.onStatus((kind) => {
+    if (kind === "signedout") { hide(); downSince = 0; return onSignedOut(); }
     if (kind === "down") {
       if (!downSince) downSince = Date.now();
       if (!timer && !cover) timer = setTimeout(show, 4000);
     } else {
-      clearTimeout(timer); timer = null;
       const was = !!cover || (downSince && Date.now() - downSince > 1500);
       downSince = 0;
-      if (cover) { cover.remove(); cover = null; }
+      hide();
       if (was) onBack();
     }
   });

@@ -20,7 +20,7 @@ export class DemoHub {
     this.demo = true;
     this.base = "demo";
     this.fresh = fresh;
-    this._loggedIn = !fresh && !signedOut;
+    this._loggedIn = !fresh && !signedOut && !sessionStorage.getItem("wakeDemoSignedOut");
     window.__wakeDemoHub = this;   // for tests: lets a test play "the Wake app changed something"
     this._eventSubs = [];
     this._flows = new Map();
@@ -66,7 +66,8 @@ export class DemoHub {
     await wait(300);
     if (!username || !password) return { type: "form", step_id: "init", errors: { base: "invalid_auth" } };
     this._loggedIn = true;
-    this._screenUser = username.startsWith("screen_");   // a wall screen's own account isn't an admin
+    this._screenUser = username.startsWith("screen_");
+    sessionStorage.removeItem("wakeDemoSignedOut");   // a wall screen's own account isn't an admin
     return { type: "create_entry", result: "demo-code" };
   }
   login(u, p) { return this.loginStep({ username: u, password: p }); }
@@ -94,6 +95,8 @@ export class DemoHub {
   // Connection status, like Hub.onStatus. window.__wakeDemoDrop(ms) pretends the hub went away.
   onStatus(cb) {
     this._statusCbs = [...(this._statusCbs || []), cb];
+    // For tests: the hub stops accepting this sign-in (like a screen removed in Settings).
+    window.__wakeDemoSignOut = () => { this._loggedIn = false; sessionStorage.setItem("wakeDemoSignedOut", "1"); for (const f of this._statusCbs) f("signedout"); };
     window.__wakeDemoDrop = (ms = 6000) => {
       this._down = true;
       for (const f of this._statusCbs) f("down");

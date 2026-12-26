@@ -1,3 +1,12 @@
+## 1.3.1
+- Wake website 4.6.1:
+  - **A removed screen goes back to its setup code** ("This screen was removed in Settings. Scan the code to set it up again.") instead of saying it can't reach the hub. Anyone whose sign-in is removed goes back to signing in.
+  - **"No Wi-Fi"** when the device itself has no network, instead of blaming the hub.
+  - A wall screen that loses the hub for 20 seconds hands over to its own start page on the Pi, which works without the hub (see Wake Screen).
+- **Wake Screen** (on the Pi; run its installer again):
+  - The start page now comes from the screen's helper, so it always works: "Looking for your hub", "The hub is starting up", "Can't reach the hub" (with the Wi-Fi it's on), and **No Wi-Fi with a Wi-Fi picker** to join a network from the screen.
+  - The helper checks the hub itself, so Chromium can no longer block the check.
+
 ## 1.3.0
 - Wake website 4.6.0: wall screens are managed like the rest of the home.
   - **Settings › Screens:** every wall screen, with its name, room, brightness, Light / Dark, and Remove.
