@@ -20,7 +20,9 @@ export class DemoHub {
     this.demo = true;
     this.base = "demo";
     this.fresh = fresh;
-    this._loggedIn = !fresh && !signedOut && !sessionStorage.getItem("wakeDemoSignedOut");
+    // Like a real hub, a sign-in made in this tab survives a reload.
+    this._loggedIn = !fresh && (!signedOut || !!sessionStorage.getItem("wakeDemoSignedIn")) && !sessionStorage.getItem("wakeDemoSignedOut");
+    this._screenUser = sessionStorage.getItem("wakeDemoScreenUser") === "1";
     window.__wakeDemoHub = this;   // for tests: lets a test play "the Wake app changed something"
     this._eventSubs = [];
     this._flows = new Map();
@@ -67,7 +69,9 @@ export class DemoHub {
     if (!username || !password) return { type: "form", step_id: "init", errors: { base: "invalid_auth" } };
     this._loggedIn = true;
     this._screenUser = username.startsWith("screen_");
-    sessionStorage.removeItem("wakeDemoSignedOut");   // a wall screen's own account isn't an admin
+    sessionStorage.removeItem("wakeDemoSignedOut");
+    sessionStorage.setItem("wakeDemoSignedIn", "1");
+    sessionStorage.setItem("wakeDemoScreenUser", this._screenUser ? "1" : "0");   // a wall screen's own account isn't an admin
     return { type: "create_entry", result: "demo-code" };
   }
   login(u, p) { return this.loginStep({ username: u, password: p }); }
@@ -96,7 +100,7 @@ export class DemoHub {
   onStatus(cb) {
     this._statusCbs = [...(this._statusCbs || []), cb];
     // For tests: the hub stops accepting this sign-in (like a screen removed in Settings).
-    window.__wakeDemoSignOut = () => { this._loggedIn = false; sessionStorage.setItem("wakeDemoSignedOut", "1"); for (const f of this._statusCbs) f("signedout"); };
+    window.__wakeDemoSignOut = () => { this._loggedIn = false; sessionStorage.setItem("wakeDemoSignedOut", "1"); sessionStorage.removeItem("wakeDemoSignedIn"); for (const f of this._statusCbs) f("signedout"); };
     window.__wakeDemoDrop = (ms = 6000) => {
       this._down = true;
       for (const f of this._statusCbs) f("down");

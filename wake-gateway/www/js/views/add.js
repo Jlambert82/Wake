@@ -1,10 +1,10 @@
 // Add device: things found nearby, Zigbee pairing, and every brand Home Assistant supports.
 
-import { h, clear, icon, sheet, toast, field, setError } from "../ui.js?v=4.6.1";
-import { loadIntegrations, discovered, humanize, POPULAR } from "../store.js?v=4.6.1";
-import { openFlow, roomPicker } from "../flow.js?v=4.6.1";
-import { loadAll } from "../data.js?v=4.6.1";
-import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.6.1";
+import { h, clear, icon, sheet, toast, field, setError } from "../ui.js?v=4.6.2";
+import { loadIntegrations, discovered, humanize, POPULAR } from "../store.js?v=4.6.2";
+import { openFlow, roomPicker } from "../flow.js?v=4.6.2";
+import { loadAll } from "../data.js?v=4.6.2";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.6.2";
 
 export async function addDevice(ctx) {
   const { hub } = ctx;

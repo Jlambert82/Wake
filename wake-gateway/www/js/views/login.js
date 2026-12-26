@@ -1,10 +1,10 @@
 // Wake's own sign-in screen (uses Home Assistant's login flow underneath).
 
-import { backdrop } from "../art.js?v=4.6.1";
-import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.6.1";
-import { logo } from "../brand.js?v=4.6.1";
+import { backdrop } from "../art.js?v=4.6.2";
+import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.6.2";
+import { logo } from "../brand.js?v=4.6.2";
 
-export function login(root, hub, { onDone, onChangeHub }) {
+export function login(root, hub, { onDone, onChangeHub, onCode }) {
   const user = h("input", { type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
   const pass = h("input", { type: "password", autocomplete: "current-password" });
   const fUser = field("Username", user);
@@ -99,7 +99,7 @@ export function login(root, hub, { onDone, onChangeHub }) {
   function showExpired() {
     clear(card, logo(), h("h1", {}, "Sign in again"),
       h("p", { class: "lead" }, "That sign-in ended, either after too many wrong codes or because it took too long."),
-      h("div", { class: "actions" }, h("button", { class: "btn primary big", onclick: () => login(root, hub, { onDone, onChangeHub }) }, "Start again")));
+      h("div", { class: "actions" }, h("button", { class: "btn primary big", onclick: () => login(root, hub, { onDone, onChangeHub, onCode }) }, "Start again")));
   }
 
   const card = h("div", { class: "onboard-card narrow" },
@@ -107,7 +107,9 @@ export function login(root, hub, { onDone, onChangeHub }) {
     h("h1", {}, "Sign in"),
     h("p", { class: "lead" }, hub.demo ? "Demo hub: any username and password works." : "Sign in to manage your Wake home."),
     form,
-    !hub.demo && onChangeHub ? h("p", { class: "hint center" }, `Hub: ${hub.base} · `,
+    // A wall screen: back to setting it up by scanning a code.
+    onCode ? h("p", { class: "hint center" }, h("button", { class: "linkish", type: "button", onclick: onCode }, "Set up with a code instead")) : null,
+    !hub.demo && onChangeHub && !onCode ? h("p", { class: "hint center" }, `Hub: ${hub.base} · `,
       h("button", { class: "linkish", type: "button", onclick: onChangeHub }, "Change")) : null);
   clear(root, h("div", { class: "onboard" }, backdrop(), card));
   user.focus();

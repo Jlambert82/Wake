@@ -1,9 +1,9 @@
 // Scenes: picture cards to activate, then scripts and automations to run or switch.
 
-import { h, clear, icon, toast, empty, busy } from "../ui.js?v=4.6.1";
-import { loadEntities, domainOfId } from "../states.js?v=4.6.1";
-import { pictureSVG, suggested } from "../art.js?v=4.6.1";
-import { entityRow } from "../rows.js?v=4.6.1";
+import { h, clear, icon, toast, empty, busy } from "../ui.js?v=4.6.2";
+import { loadEntities, domainOfId } from "../states.js?v=4.6.2";
+import { pictureSVG, suggested } from "../art.js?v=4.6.2";
+import { entityRow } from "../rows.js?v=4.6.2";
 
 // A scene card with the app's drawn picture; tap to activate.
 export function sceneCard(hub, st) {

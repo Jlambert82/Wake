@@ -255,6 +255,9 @@ export class Hub {
       ws.onclose = () => {
         this._wsReady = null;
         this._status("down");
+        // Was this sign-in removed (like a screen taken out of Settings)? Ask straight away,
+        // so that shows at once instead of "Can't reach the hub".
+        if (this.loggedIn) this._checkSignIn();
         for (const p of this._pending.values()) p.reject(new HubError("Lost connection to the hub", "closed"));
         this._pending.clear();
         // Try to reconnect if anyone is still listening.
@@ -313,6 +316,13 @@ export class Hub {
       this._pending.set(id, { resolve() {}, reject() {} });
       this._ws.send(JSON.stringify({ id, type: s.type, ...s.data }));
     }
+  }
+
+  async _checkSignIn() {
+    try {
+      const res = await fetch(`${this.base}/api/`, { headers: { Authorization: `Bearer ${await this.accessToken()}` }, cache: "no-store" });
+      if (res.status === 401) this._signedOut();
+    } catch (_) { /* the hub isn't answering: that's "down", not signed out */ }
   }
 
   // The hub no longer accepts this sign-in: forget it and tell the app ("signedout").

@@ -67,3 +67,33 @@ with sync_playwright() as p:
     ctx.close()
     b.close()
 print("FAILED: %s" % fails if fails else "ALL PASSED")
+
+# ---------- removal on a real hub client, and the password page's way back ----------
+TOKEN_KEY = "wakeTokens"
+fails2 = []
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=ARGS)
+    ctx = b.new_context(viewport={"width": 800, "height": 1280}, color_scheme="dark")
+    pg = ctx.new_page()
+    # A screen whose sign-in the hub no longer accepts (the pretend Home Assistant says 401 to it).
+    pg.goto("https://wake.local/img/wake.svg")
+    pg.evaluate("""localStorage.setItem('wakeScreen', '1');
+      localStorage.setItem(TOKEN_KEY_NAME, JSON.stringify({ [location.origin]: { access_token: 'removed', refresh_token: 'removed', expires: Date.now() + 3600e3, persist: true } }));""".replace("TOKEN_KEY_NAME", repr(TOKEN_KEY)))
+    seen = []
+    pg.goto("https://wake.local/?screen=1#/home")
+    t0 = time.time()
+    while time.time() - t0 < 12:
+        try:
+            if pg.locator(".offline-cover").count(): seen.append("cover")
+            if pg.locator(".qr-box svg").count(): break
+        except Exception: pass
+        time.sleep(0.2)
+    check(pg.locator(".qr-box svg").count() == 1, "a removed screen ends up at its setup code")
+    check("cover" not in seen, "without showing 'Can't reach the hub' first")
+    # The password page and back.
+    pg.click("text=Sign in with a password instead")
+    check(pg.locator("input[type=password]").count() == 1, "password page opens")
+    pg.click("text=Set up with a code instead")
+    check(pg.locator(".qr-box svg").count() == 1, "and 'Set up with a code instead' goes back to the code")
+    b.close()
+print("FAILED: %s" % fails if fails else "ALL PASSED")

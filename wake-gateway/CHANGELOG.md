@@ -1,3 +1,9 @@
+## 1.3.2
+- Wake website 4.6.2, wall screens:
+  - **Removing a screen** takes it straight back to its setup code, without "Can't reach the hub" or a loading page first: when the connection drops, Wake asks the hub at once whether the sign-in still works.
+  - **"Set up with a code instead"** on the password sign-in page goes back to the QR code.
+  - After setting up, the screen starts afresh, so nothing from before is left running.
+
 ## 1.3.1
 - Wake website 4.6.1:
   - **A removed screen goes back to its setup code** ("This screen was removed in Settings. Scan the code to set it up again.") instead of saying it can't reach the hub. Anyone whose sign-in is removed goes back to signing in.

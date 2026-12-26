@@ -1,8 +1,8 @@
 // First-time setup for a brand-new hub: owner account, home details, rooms.
 
-import { backdrop } from "../art.js?v=4.6.1";
-import { h, clear, icon, field, busy, toast, setError } from "../ui.js?v=4.6.1";
-import { logo } from "../brand.js?v=4.6.1";
+import { backdrop } from "../art.js?v=4.6.2";
+import { h, clear, icon, field, busy, toast, setError } from "../ui.js?v=4.6.2";
+import { logo } from "../brand.js?v=4.6.2";
 
 const ROOM_IDEAS = ["Living room", "Kitchen", "Dining room", "Primary bedroom", "Bedroom 2", "Office", "Entry", "Garage", "Laundry", "Basement", "Backyard"];
 
