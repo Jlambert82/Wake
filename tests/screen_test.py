@@ -150,7 +150,7 @@ with sync_playwright() as p:
     pg.goto(f"{BASE}/?demo=1#/entity/light.ceiling_lights"); pg.wait_for_selector(".lv-pill", timeout=8000); time.sleep(0.4)
     check(pg.locator(".lv-panel:visible").count() == 0 and pg.locator(".lv-bar:visible").count() == 1, "dimmer: bar, no colour panel")
     pg.screenshot(path=f"{SHOTS}/11-dimmer.png")
-    ids = pg.evaluate("""(async () => { const r = await fetch('js/demo.js?v=4.6.3'); const t = await r.text(); return [...t.matchAll(/entity\\("switch", "([a-z_]+)"/g)].map(m => m[1]); })()""")
+    ids = pg.evaluate("""(async () => { const r = await fetch('js/demo.js?v=4.6.4'); const t = await r.text(); return [...t.matchAll(/entity\\("switch", "([a-z_]+)"/g)].map(m => m[1]); })()""")
     if ids:
         pg.goto(f"{BASE}/?demo=1#/entity/switch.{ids[0]}"); pg.wait_for_selector(".lv-pill", timeout=8000); time.sleep(0.4)
         check(pg.locator(".lv-bar:visible").count() == 0 and pg.locator(".lv.plain").count() == 1, f"switch ({ids[0]}): just the big pill")

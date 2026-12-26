@@ -3,7 +3,7 @@
 // Brand logos come from Home Assistant's brand image server, the same images Home Assistant's
 // own screens use; when it can't be reached, Wake shows its own shape instead.
 
-import { h, icon } from "./ui.js?v=4.6.3";
+import { h, icon } from "./ui.js?v=4.6.4";
 
 const has = (text, re) => re.test(text);
 

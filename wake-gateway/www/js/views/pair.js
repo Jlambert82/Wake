@@ -2,10 +2,10 @@
 // Makes the screen (its sign-in and its brightness and appearance controls, see screens.js),
 // then hands the sign-in to the screen through the hub, locked with the key from the code.
 
-import { h, clear, icon, busy, toast, select, empty, field } from "../ui.js?v=4.6.3";
-import { loadHome } from "../store.js?v=4.6.3";
-import { validKey, pairId, seal } from "../screen.js?v=4.6.3";
-import { createScreen, removeScreen } from "../screens.js?v=4.6.3";
+import { h, clear, icon, busy, toast, select, empty, field } from "../ui.js?v=4.6.4";
+import { loadHome } from "../store.js?v=4.6.4";
+import { validKey, pairId, seal } from "../screen.js?v=4.6.4";
+import { createScreen, removeScreen } from "../screens.js?v=4.6.4";
 
 const ADMIN_GROUP = "system-admin";
 
