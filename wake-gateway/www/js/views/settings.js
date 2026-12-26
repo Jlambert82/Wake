@@ -1,10 +1,10 @@
 // Settings pages kept from earlier: the lights check.
 
-import { h, icon, field, busy, toast, setError, clear } from "../ui.js?v=4.6.0";
-import { VERSION } from "../store.js?v=4.6.0";
-import { loadAll, domainOf } from "../data.js?v=4.6.0";
-import { loadEntities, domainOfId } from "../states.js?v=4.6.0";
-import { entityRow } from "../rows.js?v=4.6.0";
+import { h, icon, field, busy, toast, setError, clear } from "../ui.js?v=4.6.1";
+import { VERSION } from "../store.js?v=4.6.1";
+import { loadAll, domainOf } from "../data.js?v=4.6.1";
+import { loadEntities, domainOfId } from "../states.js?v=4.6.1";
+import { entityRow } from "../rows.js?v=4.6.1";
 
 // Every light and switch Home Assistant has, and where it shows in Wake (or why not).
 export async function checkPage(ctx) {

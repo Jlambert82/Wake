@@ -51,8 +51,8 @@ they're the helpers named after the screen, in its room.
 | File | What it does |
 |---|---|
 | `~/.wake-screen/run.sh` | Waits for the hub, then opens Wake in its own window; opens it again only if it crashes (with `--kiosk`: locked full screen, always reopened) |
-| `~/.wake-screen/start.html` | With `--kiosk`: waits for the hub, and says "Can't reach the hub" instead of a browser error |
-| `~/.wake-screen/helper.py` | Lets Wake set the screen's real brightness (127.0.0.1:8765, only answers your hub's page) |
+| `~/.wake-screen/helper.py` | The screen's own software, at 127.0.0.1:8765 (only reachable from the Pi): serves the start page, checks the network and the hub, joins Wi-Fi, and sets the screen's real brightness for Wake |
+| `~/.wake-screen/start.html` | The start page: waits for the hub, says "No Wi-Fi" (with a Wi-Fi picker) or "Can't reach the hub", and opens Wake when the hub answers |
 | `~/.wake-screen/chromium/` | The screen's browser data, including its sign-in |
 | `~/.config/labwc/autostart` | Starts `run.sh` with the desktop |
 
@@ -68,6 +68,12 @@ The gear at the top of Wake on the screen has:
 - **Full screen:** on or off (when not in `--kiosk` mode)
 - **Wake Settings:** when an owner or admin is signed in
 - **Sign out of this screen:** back to the QR code
+
+## When something's wrong
+
+- **No Wi-Fi:** the screen says so and shows a **Wi-Fi** button: pick your network and type its password with the on-screen keyboard.
+- **Can't reach the hub:** the screen shows which Wi-Fi it's on, keeps trying, and opens Wake by itself when the hub is back. If Wake was already open, it shows "Can't reach the hub" for 20 seconds, then goes to this start page.
+- **Removed in Settings › Screens:** the screen goes back to its setup code and says it was removed.
 
 ## Good to know
 

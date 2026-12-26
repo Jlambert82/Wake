@@ -10,11 +10,11 @@
 #
 # What it does:
 #   1. Logs in to the desktop by itself when the Pi starts.
-#   2. Opens Wake in its own window when the hub answers. Full screen is a switch in Wake's
-#      screen menu (the gear). With --kiosk it's locked full screen instead, through a start
-#      page kept on the Pi that shows "Can't reach the hub" instead of a browser error.
-#   3. Starts a small helper so Wake can set the screen's real brightness, where the screen
-#      allows it (official Pi touch displays; HDMI monitors with DDC/CI).
+#   2. Starts the screen's helper (helper.py): a start page that works without the hub or the
+#      network ("No Wi-Fi" with a Wi-Fi picker, "Can't reach the hub"), and the screen's real
+#      brightness where the screen allows it (official Pi touch displays; HDMI monitors with DDC/CI).
+#   3. Opens the start page in its own window; it opens Wake when the hub answers. Full screen
+#      is a switch in Wake's screen menu (the gear). With --kiosk it's locked full screen instead.
 # Run it as the Pi's normal user (not with sudo); it asks for your password once.
 set -euo pipefail
 
@@ -79,8 +79,12 @@ cat > "$DIR/run.sh" <<RUN
 HUB="$HUB"
 MODE="$MODE"     # window, or kiosk (locked full screen); run install.sh again to change it
 PROFILE="$DIR/chromium"
-# The brightness helper (one copy).
-pgrep -f "$DIR/helper.py" >/dev/null || WAKE_HUB="\$HUB" python3 "$DIR/helper.py" >/dev/null 2>&1 &
+# The screen's helper (one copy, restarted if it stops): the start page, Wi-Fi and brightness.
+if ! pgrep -f "$DIR/helper.py" >/dev/null; then
+    ( while true; do WAKE_HUB="\$HUB" python3 "$DIR/helper.py" >/dev/null 2>&1; sleep 2; done ) &
+fi
+START="http://127.0.0.1:8765/"
+for _ in \$(seq 50); do curl -s -o /dev/null "\$START" && break; sleep 0.2; done
 # --ignore-certificate-errors: the Wake Gateway uses its own private certificate. This screen
 #   only ever opens your hub, so that's fine here; don't use it for browsing. --test-type hides
 #   the warning bar that flag would otherwise show. The Local/PrivateNetworkAccess features are
@@ -92,13 +96,12 @@ FLAGS=(--user-data-dir="\$PROFILE" --no-first-run --noerrdialogs --disable-infob
 while true; do
     # After a power cut, Chromium would ask to restore pages; tell it the last run was fine.
     sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/; s/"exited_cleanly":false/"exited_cleanly":true/' "\$PROFILE/Default/Preferences" 2>/dev/null
+    # Both open the start page, which waits for the hub (or helps with Wi-Fi), then opens Wake.
     if [[ "\$MODE" == kiosk ]]; then
-        "$CHROMIUM" --kiosk "\${FLAGS[@]}" "file://$DIR/start.html?hub=\$HUB"
+        "$CHROMIUM" --kiosk "\${FLAGS[@]}" "\$START"
         sleep 3; continue                     # locked: always comes back
     fi
-    # A window: wait until the hub answers, then open Wake as its own app window.
-    until [[ "\$(curl -sk -o /dev/null -m 5 -w '%{http_code}' "\$HUB/wake-ping")" =~ ^(200|401|404)$ ]]; do sleep 3; done
-    "$CHROMIUM" --app="\$HUB/?screen=1" --start-maximized "\${FLAGS[@]}" && break   # closed on purpose: stay closed
+    "$CHROMIUM" --app="\$START" --start-maximized "\${FLAGS[@]}" && break   # closed on purpose: stay closed
     sleep 3                                   # it crashed: open it again
 done
 RUN

@@ -4,66 +4,124 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wake</title>
-<!-- Wake Screen start page. It lives on the screen itself, so it works even when the hub is off:
-     it waits until the hub answers, then opens Wake. Opened as start.html?hub=https://wake.local -->
+<!-- Wake Screen start page, served by the screen's own helper (helper.py) at http://127.0.0.1:8765/.
+     It lives on the screen, so it works when the hub or the network is gone: it says what's
+     wrong, can join a Wi-Fi network, and opens Wake as soon as the hub answers. -->
 <style>
-  :root { color-scheme: light dark; --bg: #F2F2F7; --ink: #1D1D1F; --sub: #6E6E73; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #000; --ink: #F5F5F7; --sub: #8E8E93; } }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); cursor: none; user-select: none; -webkit-user-select: none; }
-  body { display: grid; place-items: center; font: 16px/1.45 "DM Sans", -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 440px; padding: 24px; text-align: center; }
+  :root { color-scheme: light dark; --bg: #F2F2F7; --ink: #1D1D1F; --sub: #6E6E73; --card: #fff; --line: rgba(0,0,0,.08); --fill: #111113; --onfill: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --ink: #F5F5F7; --sub: #8E8E93; --card: #151517; --line: rgba(255,255,255,.08); --fill: #F5F5F7; --onfill: #111113; } }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); -webkit-user-select: none; user-select: none; }
+  body { display: grid; place-items: center; min-height: 100vh; font: 16px/1.45 "DM Sans", -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(440px, 100% - 48px); padding: 24px 0; text-align: center; }
   h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; margin: 18px 0 8px; }
   p { margin: 0 0 10px; color: var(--sub); }
   .addr { font-size: 13px; }
   .spin { display: inline-block; width: 18px; height: 18px; margin-top: 10px; border-radius: 50%; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--ink); animation: s .9s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  svg { width: 72px; height: auto; }
+  svg.logo { width: 72px; height: auto; }
+  button { font: inherit; cursor: pointer; }
+  .btn { margin-top: 16px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 16px; background: var(--fill); color: var(--onfill); font-weight: 600; font-size: 16px; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  .list { margin: 18px 0 0; text-align: left; background: var(--card); border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
+  .net { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; font-size: 16px; }
+  .net:last-child { border-bottom: 0; }
+  .net .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .net small { color: var(--sub); }
+  form { margin-top: 18px; text-align: left; }
+  label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+  input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 17px; -webkit-user-select: text; user-select: text; }
+  .err { color: #FF6961; margin-top: 10px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  @media (min-width: 600px) { body { font-size: 18px; } main { width: min(520px, 100% - 64px); } h1 { font-size: 32px; } svg.logo { width: 88px; } .addr { font-size: 15px; } .btn { min-height: 56px; font-size: 18px; } .net { min-height: 64px; font-size: 18px; } }
 </style>
 </head>
 <body>
 <main>
-  <svg viewBox="0 0 120 118" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="26" y1="6" x2="94" y2="120"><stop offset="0" stop-color="#3A8FD9"/><stop offset=".5" stop-color="#8E86EC"/><stop offset="1" stop-color="#F26FAE"/></linearGradient></defs><g transform="translate(10,2)"><path d="M60 17C63 36 84 53 84 76C84 97 69 108 50 108C31 108 16 97 16 76C16 54 39 39 51.5 24C54 21 55 18 56 15Q58 10.5 60 17Z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/><circle cx="42" cy="77" r="5" fill="url(#g)"/><circle cx="58" cy="77" r="5" fill="url(#g)"/><path d="M45.5 88.5Q50 91.5 54.5 88.5" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></g></svg>
-  <h1 id="t">Looking for your hub…</h1>
-  <p id="m">Wake opens as soon as the hub answers.</p>
-  <p class="addr" id="a"></p>
-  <span class="spin" aria-hidden="true"></span>
+  <svg class="logo" viewBox="0 0 120 118" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="26" y1="6" x2="94" y2="120"><stop offset="0" stop-color="#3A8FD9"/><stop offset=".5" stop-color="#8E86EC"/><stop offset="1" stop-color="#F26FAE"/></linearGradient></defs><g transform="translate(10,2)"><path d="M60 17C63 36 84 53 84 76C84 97 69 108 50 108C31 108 16 97 16 76C16 54 39 39 51.5 24C54 21 55 18 56 15Q58 10.5 60 17Z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/><circle cx="42" cy="77" r="5" fill="url(#g)"/><circle cx="58" cy="77" r="5" fill="url(#g)"/><path d="M45.5 88.5Q50 91.5 54.5 88.5" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></g></svg>
+
+  <section id="wait">
+    <h1 id="t">Looking for your hub…</h1>
+    <p id="m">Wake opens as soon as the hub answers.</p>
+    <p class="addr" id="a"></p>
+    <span class="spin" aria-hidden="true"></span>
+    <div class="row"><button class="btn ghost" id="wifiBtn" type="button" hidden>Wi-Fi</button></div>
+  </section>
+
+  <section id="wifi" hidden>
+    <h1>Choose a Wi-Fi network</h1>
+    <p id="wifiNote">Looking for networks…</p>
+    <div class="list" id="nets" hidden></div>
+    <form id="join" hidden>
+      <label for="pw" id="pwLabel">Password</label>
+      <input id="pw" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p class="err" id="joinErr" role="alert" hidden></p>
+      <div class="row"><button class="btn ghost" type="button" id="joinBack">Back</button><button class="btn" type="submit" id="joinGo">Join</button></div>
+    </form>
+    <div class="row" id="wifiFoot"><button class="btn ghost" type="button" id="wifiDone">Done</button></div>
+  </section>
 </main>
 <script>
-  // Which hub: from ?hub=, only an http(s) address with no path.
-  var hub = (new URLSearchParams(location.search).get("hub") || "https://wake.local").replace(/\/+$/, "");
-  if (!/^https?:\/\/[^\s/?#]+$/.test(hub)) hub = "https://wake.local";
-  document.getElementById("a").textContent = hub.replace(/^https?:\/\//, "");
-  var tries = 0;
-  function say(title, text) {
-    document.getElementById("t").textContent = title;
-    document.getElementById("m").textContent = text;
-  }
-  function open() { location.replace(hub + "/?screen=1"); }
+  var HUB = "%%HUB%%";
+  var $ = function (id) { return document.getElementById(id); };
+  var picking = false, chosen = null;
+  $("a").textContent = HUB.replace(/^https?:\/\//, "");
+
+  function say(t, m, wifi) { $("t").textContent = t; $("m").textContent = m; $("wifiBtn").hidden = !wifi; }
+
+  // ---- waiting for the hub ----
   function check() {
-    tries += 1;
-    var done = false;
-    var timer = setTimeout(function () { if (!done) { done = true; later(); } }, 6000);
-    fetch(hub + "/wake-ping?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
-      if (done) return;
-      done = true; clearTimeout(timer);
-      // 401: Home Assistant is answering. 404: an older Wake Gateway without the ping; it's up.
-      if (r.status === 401 || r.status === 200 || r.status === 404) return open();
-      say("The hub is starting up…", "This can take a few minutes after a restart or an update.");
-      setTimeout(check, 3000);
-    }).catch(function () {
-      if (done) return;
-      done = true; clearTimeout(timer);
-      later();
-    });
+    if (picking) return setTimeout(check, 2500);
+    fetch("/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
+      if (s.hub === "up") return location.replace(HUB + "/?screen=1&local=1");
+      if (!s.network) say("No Wi-Fi", "This screen isn't connected to a network. Choose your Wi-Fi to carry on.", true);
+      else if (s.hub === "starting") say("The hub is starting up…", "This can take a few minutes after a restart or an update.", false);
+      else say("Can't reach the hub", "This screen is on " + (s.wifi ? s.wifi.ssid : "a network") + ", but the hub isn't answering. Check that the hub is plugged in and on the same Wi-Fi.", true);
+      setTimeout(check, 2500);
+    }).catch(function () { setTimeout(check, 2500); });
   }
-  function later() {
-    // Some Chromium versions don't let a page saved on this Pi check the hub at all, even when
-    // it's fine. So after a few tries, open Wake anyway: if the hub really is off, Chromium
-    // keeps retrying its own error page, and Wake opens when the hub is back.
-    if (tries >= 3) return open();
-    if (tries >= 2) say("Can't reach the hub", "Check that the hub is plugged in and this screen is on your Wi-Fi. Wake opens by itself when it's back.");
-    setTimeout(check, 3000);
+
+  // ---- Wi-Fi ----
+  function openWifi() {
+    picking = true; chosen = null;
+    $("wait").hidden = true; $("wifi").hidden = false; $("join").hidden = true; $("wifiFoot").hidden = false;
+    $("nets").hidden = true; $("wifiNote").textContent = "Looking for networks…";
+    fetch("/wifi", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var nets = d.networks || [];
+      $("wifiNote").textContent = nets.length ? "Tap your network." : "No networks found. Move the screen closer to your router and try again.";
+      var box = $("nets"); box.textContent = ""; box.hidden = !nets.length;
+      nets.forEach(function (n) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "net";
+        var name = document.createElement("span"); name.className = "grow"; name.textContent = n.ssid;
+        var info = document.createElement("small"); info.textContent = (n.current ? "Connected · " : "") + (n.secure ? "Locked" : "Open");
+        b.appendChild(name); b.appendChild(info);
+        b.onclick = function () { pick(n); };
+        box.appendChild(b);
+      });
+    }).catch(function () { $("wifiNote").textContent = "Couldn't look for networks."; });
   }
+  function pick(n) {
+    chosen = n;
+    if (!n.secure) return join("");
+    $("nets").hidden = true; $("wifiFoot").hidden = true; $("join").hidden = false; $("joinErr").hidden = true;
+    $("wifiNote").textContent = n.ssid; $("pwLabel").textContent = "Password for " + n.ssid;
+    $("pw").value = ""; $("pw").focus();
+  }
+  function join(password) {
+    $("joinGo").disabled = true; $("joinGo").textContent = "Joining…";
+    fetch("/wifi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ssid: chosen.ssid, password: password }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        $("joinGo").disabled = false; $("joinGo").textContent = "Join";
+        if (d.ok) return closeWifi();
+        $("join").hidden = false; $("nets").hidden = true; $("joinErr").hidden = false; $("joinErr").textContent = d.message || "Couldn't join that network.";
+      }).catch(function () { $("joinGo").disabled = false; $("joinGo").textContent = "Join"; });
+  }
+  function closeWifi() { picking = false; $("wifi").hidden = true; $("wait").hidden = false; say("Looking for your hub…", "Wake opens as soon as the hub answers.", false); }
+  $("wifiBtn").onclick = openWifi;
+  $("wifiDone").onclick = closeWifi;
+  $("joinBack").onclick = openWifi;
+  $("join").onsubmit = function (e) { e.preventDefault(); join($("pw").value); };
   check();
 </script>
 </body>

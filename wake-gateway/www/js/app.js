@@ -1,32 +1,32 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.6.0";
-import { DemoHub } from "./demo.js?v=4.6.0";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.0";
-import { logo } from "./brand.js?v=4.6.0";
-import { welcome } from "./views/welcome.js?v=4.6.0";
-import { login } from "./views/login.js?v=4.6.0";
-import { home, activity } from "./views/home.js?v=4.6.0";
-import { addDevice } from "./views/add.js?v=4.6.0";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.0";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.0";
-import { people } from "./views/people.js?v=4.6.0";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.6.0";
-import { devicePage } from "./views/device.js?v=4.6.0";
-import { entityPage } from "./views/entity.js?v=4.6.0";
-import { scenes } from "./views/scenes.js?v=4.6.0";
-import { checkPage } from "./views/settings.js?v=4.6.0";
-import { searchResults } from "./views/search.js?v=4.6.0";
-import { updatesPage } from "./views/updates.js?v=4.6.0";
-import { sections, landing } from "./views/admin.js?v=4.6.0";
-import { security } from "./views/security.js?v=4.6.0";
-import { routineEditor } from "./views/routine.js?v=4.6.0";
-import { backdrop } from "./art.js?v=4.6.0";
-import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.0";
-import { applyTheme } from "./appearance.js?v=4.6.0";
-import { pairPage } from "./views/pair.js?v=4.6.0";
-import { wallScreens } from "./views/wallscreens.js?v=4.6.0";
-import { startLive, clearWatchers } from "./tiles.js?v=4.6.0";
+import { Hub } from "./ha.js?v=4.6.1";
+import { DemoHub } from "./demo.js?v=4.6.1";
+import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.1";
+import { logo } from "./brand.js?v=4.6.1";
+import { welcome } from "./views/welcome.js?v=4.6.1";
+import { login } from "./views/login.js?v=4.6.1";
+import { home, activity } from "./views/home.js?v=4.6.1";
+import { addDevice } from "./views/add.js?v=4.6.1";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.1";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.1";
+import { people } from "./views/people.js?v=4.6.1";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.6.1";
+import { devicePage } from "./views/device.js?v=4.6.1";
+import { entityPage } from "./views/entity.js?v=4.6.1";
+import { scenes } from "./views/scenes.js?v=4.6.1";
+import { checkPage } from "./views/settings.js?v=4.6.1";
+import { searchResults } from "./views/search.js?v=4.6.1";
+import { updatesPage } from "./views/updates.js?v=4.6.1";
+import { sections, landing } from "./views/admin.js?v=4.6.1";
+import { security } from "./views/security.js?v=4.6.1";
+import { routineEditor } from "./views/routine.js?v=4.6.1";
+import { backdrop } from "./art.js?v=4.6.1";
+import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.1";
+import { applyTheme } from "./appearance.js?v=4.6.1";
+import { pairPage } from "./views/pair.js?v=4.6.1";
+import { wallScreens } from "./views/wallscreens.js?v=4.6.1";
+import { startLive, clearWatchers } from "./tiles.js?v=4.6.1";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -162,7 +162,7 @@ function connectScreen() {
   url.focus();
 }
 
-async function start() {
+async function start(notice) {
   window.__wakeStarted = true;
   clear(root, h("div", { class: "onboard" }, spinner("Connecting to your hub…")));
   const hub = await pickHub();
@@ -184,7 +184,7 @@ async function start() {
   if (!hub.loggedIn && SCREEN) {
     // A wall screen is set up by scanning a code with a phone, not by typing a password on it.
     const password = () => login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
-    return pairScreen(root, hub, { onDone: () => { location.hash = "#/home"; shell(hub); }, onPassword: password });
+    return pairScreen(root, hub, { onDone: () => { location.hash = "#/home"; shell(hub); }, onPassword: password, notice });
   }
   if (!hub.loggedIn) return login(root, hub, { onDone: () => shell(hub), onChangeHub: changeHub });
   shell(hub);
@@ -249,7 +249,11 @@ async function shell(hub) {
   // Live updates: tiles and controls change as soon as anything changes at home.
   startLive(hub).catch((e) => console.warn("Live updates unavailable:", e));
   // If the hub goes away, say so, and carry on when it's back.
-  offlineWatch(hub, () => route());
+  offlineWatch(hub, {
+    onBack: () => route(),
+    // Signed out by the hub: a screen that was removed goes back to its setup code.
+    onSignedOut: () => { location.hash = ""; start(SCREEN ? "This screen was removed in Settings. Scan the code to set it up again." : undefined); },
+  });
 
   let leave = [];
   let token = 0;

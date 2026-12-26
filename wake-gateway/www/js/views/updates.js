@@ -2,10 +2,10 @@
 // Built on Home Assistant's update entities (Home Assistant itself, add-ons like Wake,
 // and device firmware), so it covers whatever Home Assistant knows how to update.
 
-import { h, icon, busy, toast, sheet, confirmSheet, spinner, wakeLogo, clear } from "../ui.js?v=4.6.0";
-import { loadEntities } from "../states.js?v=4.6.0";
-import { supervisor, waitForWake, logSheet } from "./admin.js?v=4.6.0";
-import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.6.0";
+import { h, icon, busy, toast, sheet, confirmSheet, spinner, wakeLogo, clear } from "../ui.js?v=4.6.1";
+import { loadEntities } from "../states.js?v=4.6.1";
+import { supervisor, waitForWake, logSheet } from "./admin.js?v=4.6.1";
+import { deviceIconName, deviceIconFor, brandIcon } from "../icons.js?v=4.6.1";
 
 // update entity supported_features
 const F = { INSTALL: 1, PROGRESS: 4, BACKUP: 8, NOTES: 16 };
