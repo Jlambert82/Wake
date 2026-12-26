@@ -10,7 +10,7 @@
 #
 # What it does:
 #   1. Logs in to the desktop by itself when the Pi starts.
-#   2. Starts the screen's helper (helper.py): a start page that works without the hub or the
+#   2. Starts the screen's helper (helper.py, kept up to date by itself): a start page that works without the hub or the
 #      network ("No Wi-Fi" with a Wi-Fi picker, "Can't reach the hub"), and the screen's real
 #      brightness where the screen allows it (official Pi touch displays; HDMI monitors with DDC/CI).
 #   3. Opens the start page in its own window; it opens Wake when the hub answers. Full screen
@@ -83,6 +83,17 @@ PROFILE="$DIR/chromium"
 if ! pgrep -f "$DIR/helper.py" >/dev/null; then
     ( while true; do WAKE_HUB="\$HUB" python3 "$DIR/helper.py" >/dev/null 2>&1; sleep 2; done ) &
 fi
+# Keep this screen's own software up to date, quietly, from where install.sh came from.
+# A new copy is only used when it's complete and runs; then the helper restarts with it.
+(
+    sleep 60
+    for f in helper.py start.html; do curl -fsSL --max-time 30 "$BASE/\$f" -o "$DIR/\$f.new" || exit 0; done
+    python3 -m py_compile "$DIR/helper.py.new" 2>/dev/null && grep -q "Wake Screen helper" "$DIR/helper.py.new" \
+        && grep -q "Looking for your hub" "$DIR/start.html.new" || { rm -f "$DIR"/*.new; exit 0; }
+    if cmp -s "$DIR/helper.py.new" "$DIR/helper.py" && cmp -s "$DIR/start.html.new" "$DIR/start.html"; then rm -f "$DIR"/*.new; exit 0; fi
+    mv "$DIR/start.html.new" "$DIR/start.html"; mv "$DIR/helper.py.new" "$DIR/helper.py"
+    pkill -f "python3 $DIR/helper.py" || true      # its loop above starts the new one
+) >/dev/null 2>&1 &
 START="http://127.0.0.1:8765/"
 for _ in \$(seq 50); do curl -s -o /dev/null "\$START" && break; sleep 0.2; done
 # --ignore-certificate-errors: the Wake Gateway uses its own private certificate. This screen
@@ -121,6 +132,8 @@ chmod +x "$AUTOSTART"
 say "Setting up brightness control (asks for your password)…"
 echo 'SUBSYSTEM=="backlight", ACTION=="add", RUN+="/bin/chmod 666 /sys%p/brightness"' | sudo tee /etc/udev/rules.d/90-wake-backlight.rules >/dev/null
 for b in /sys/class/backlight/*/brightness; do [[ -e "$b" ]] && sudo chmod 666 "$b"; done
+# wlr-randr turns the picture for Landscape / Portrait (in Wake's screen menu).
+command -v wlr-randr >/dev/null 2>&1 || sudo apt-get install -y -qq wlr-randr >/dev/null 2>&1 || echo "Couldn't install wlr-randr; turning the screen from Wake won't work."
 if ! command -v ddcutil >/dev/null 2>&1; then sudo apt-get install -y -qq ddcutil >/dev/null 2>&1 || echo "Couldn't install ddcutil; Wake will dim the picture on HDMI monitors instead."; fi
 echo i2c-dev | sudo tee /etc/modules-load.d/wake-screen.conf >/dev/null
 sudo modprobe i2c-dev 2>/dev/null || true
@@ -140,7 +153,7 @@ The screen then shows a QR code. Scan it with your phone, while signed in to Wak
 as the home's owner, and choose the room. The screen signs in by itself.
 (Or tap "Sign in with a password instead" to sign in as yourself, with Settings.)
 
-The gear at the top of Wake has Light/Dark, brightness and full screen.
+The gear at the top of Wake has Light/Dark, brightness, Landscape/Portrait and full screen.
 DONE
 if [[ "$MODE" == kiosk ]]; then
     echo "Locked full screen. To close it: SSH in and run  pkill -f wake-screen"

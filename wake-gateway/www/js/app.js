@@ -1,32 +1,32 @@
 // Wake setup — app shell, routing and start-up.
 
-import { Hub } from "./ha.js?v=4.6.4";
-import { DemoHub } from "./demo.js?v=4.6.4";
-import { h, clear, icon, spinner, field, setError, sheet } from "./ui.js?v=4.6.4";
-import { logo } from "./brand.js?v=4.6.4";
-import { welcome } from "./views/welcome.js?v=4.6.4";
-import { login } from "./views/login.js?v=4.6.4";
-import { home, activity } from "./views/home.js?v=4.6.4";
-import { addDevice } from "./views/add.js?v=4.6.4";
-import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.6.4";
-import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.6.4";
-import { people } from "./views/people.js?v=4.6.4";
-import { integrations, integrationPage } from "./views/integrations.js?v=4.6.4";
-import { devicePage } from "./views/device.js?v=4.6.4";
-import { entityPage } from "./views/entity.js?v=4.6.4";
-import { scenes } from "./views/scenes.js?v=4.6.4";
-import { checkPage } from "./views/settings.js?v=4.6.4";
-import { searchResults } from "./views/search.js?v=4.6.4";
-import { updatesPage } from "./views/updates.js?v=4.6.4";
-import { sections, landing } from "./views/admin.js?v=4.6.4";
-import { security } from "./views/security.js?v=4.6.4";
-import { routineEditor } from "./views/routine.js?v=4.6.4";
-import { backdrop } from "./art.js?v=4.6.4";
-import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.6.4";
-import { applyTheme } from "./appearance.js?v=4.6.4";
-import { pairPage } from "./views/pair.js?v=4.6.4";
-import { wallScreens } from "./views/wallscreens.js?v=4.6.4";
-import { startLive, clearWatchers } from "./tiles.js?v=4.6.4";
+import { Hub } from "./ha.js?v=4.7.0";
+import { DemoHub } from "./demo.js?v=4.7.0";
+import { h, clear, icon, spinner, field, setError, sheet, statusView } from "./ui.js?v=4.7.0";
+import { logo } from "./brand.js?v=4.7.0";
+import { welcome } from "./views/welcome.js?v=4.7.0";
+import { login } from "./views/login.js?v=4.7.0";
+import { home, activity } from "./views/home.js?v=4.7.0";
+import { addDevice } from "./views/add.js?v=4.7.0";
+import { devices, devicesGroup, hardware } from "./views/devices.js?v=4.7.0";
+import { rooms, room, areasAdmin } from "./views/rooms.js?v=4.7.0";
+import { people } from "./views/people.js?v=4.7.0";
+import { integrations, integrationPage } from "./views/integrations.js?v=4.7.0";
+import { devicePage } from "./views/device.js?v=4.7.0";
+import { entityPage } from "./views/entity.js?v=4.7.0";
+import { scenes } from "./views/scenes.js?v=4.7.0";
+import { checkPage } from "./views/settings.js?v=4.7.0";
+import { searchResults } from "./views/search.js?v=4.7.0";
+import { updatesPage } from "./views/updates.js?v=4.7.0";
+import { sections, landing } from "./views/admin.js?v=4.7.0";
+import { security } from "./views/security.js?v=4.7.0";
+import { routineEditor } from "./views/routine.js?v=4.7.0";
+import { backdrop } from "./art.js?v=4.7.0";
+import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen, followScreenControls } from "./screen.js?v=4.7.0";
+import { applyTheme } from "./appearance.js?v=4.7.0";
+import { pairPage } from "./views/pair.js?v=4.7.0";
+import { wallScreens } from "./views/wallscreens.js?v=4.7.0";
+import { startLive, clearWatchers } from "./tiles.js?v=4.7.0";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -112,14 +112,30 @@ function hubProblemScreen(kind) {
         h("li", {}, "Under Reverse proxy, turn on Trust X-Forwarded-For and add 172.30.32.0/23 to Trusted proxies."),
         h("li", {}, "Save, wait for Home Assistant to restart, and confirm the new settings when it asks."),
         h("li", {}, "Come back here and select Try again."))]
-    : [h("h1", {}, "The hub isn't answering yet"),
-      h("p", { class: "lead" }, "Wake is running, but Home Assistant behind it isn't responding. It may still be starting up, which can take a few minutes after a restart or update."),
-      h("p", { class: "hint" }, "If this lasts more than 10 minutes, restart the hub, or check Settings → Apps → Wake Gateway → Log in Home Assistant.")];
-  clear(root, h("div", { class: "onboard" }, h("div", { class: "onboard-card" },
-    h("img", { src: "img/wake.svg", alt: "", width: 56, style: { display: "block", margin: "0 auto 12px" } }),
-    ...body, h("div", { class: "actions" }, retry))));
-  // Nobody is there to press Try again on a wall screen, so it tries by itself.
-  if (SCREEN && kind === "offline") setTimeout(() => location.reload(), 15000);
+    : null;
+  if (body) {
+    clear(root, h("div", { class: "onboard" }, h("div", { class: "onboard-card" },
+      h("img", { src: "img/wake.svg", alt: "", width: 56, style: { display: "block", margin: "0 auto 12px" } }),
+      ...body, h("div", { class: "actions" }, retry))));
+    return;
+  }
+  // Home Assistant isn't answering (or the hub can't be reached at all): the calm status view,
+  // and Wake opens by itself as soon as it answers.
+  const offline = navigator.onLine === false;
+  const view = statusView(offline
+    ? { title: "No Wi-Fi", text: "This device isn't connected to a network. Wake opens by itself when it's back." }
+    : { title: "The hub is starting up", text: "This can take a few minutes after a restart or an update. Wake opens by itself." });
+  clear(root, view);
+  const again = async () => {
+    try {
+      const res = await fetch("api/", { cache: "no-store" });
+      if (res.status === 401 || res.ok) return location.reload();
+    } catch (_) { /* still away */ }
+    view.set(navigator.onLine === false ? { title: "No Wi-Fi", text: "This device isn't connected to a network. Wake opens by itself when it's back." }
+      : { title: "The hub is starting up", text: "This can take a few minutes after a restart or an update. Wake opens by itself." });
+    setTimeout(again, 4000);
+  };
+  setTimeout(again, 4000);
 }
 
 async function pickHub() {
@@ -174,7 +190,9 @@ function screenSetup(hub, notice) {
 
 async function start(notice) {
   window.__wakeStarted = true;
-  clear(root, h("div", { class: "onboard" }, spinner("Connecting to your hub…")));
+  window.dispatchEvent(new Event("wake-started"));
+  // The page already shows the breathing drop (index.html); keep it while Wake connects.
+  if (!root.querySelector(".status-screen")) clear(root, statusView({}));
   const hub = await pickHub();
   if (!hub) return connectScreen();
   if (hubProblem) return hubProblemScreen(hubProblem);

@@ -12,13 +12,23 @@
   @media (prefers-color-scheme: dark) { :root { --bg: #000; --ink: #F5F5F7; --sub: #8E8E93; --card: #151517; --line: rgba(255,255,255,.08); --fill: #F5F5F7; --onfill: #111113; } }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); -webkit-user-select: none; user-select: none; }
   body { display: grid; place-items: center; min-height: 100vh; font: 16px/1.45 "DM Sans", -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { width: min(440px, 100% - 48px); padding: 24px 0; text-align: center; }
+  main { position: relative; z-index: 1; width: min(440px, 100% - 48px); padding: 24px 0; text-align: center; }
   h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; margin: 18px 0 8px; }
   p { margin: 0 0 10px; color: var(--sub); }
   .addr { font-size: 13px; }
-  .spin { display: inline-block; width: 18px; height: 18px; margin-top: 10px; border-radius: 50%; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--ink); animation: s .9s linear infinite; }
-  @keyframes s { to { transform: rotate(360deg); } }
-  svg.logo { width: 72px; height: auto; }
+  /* the same calm status view as Wake itself: glow, breathing drop, three soft dots */
+  .glow { position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(60% 45% at 50% 38%, rgba(58,143,217,.22), transparent 70%), radial-gradient(45% 35% at 72% 30%, rgba(242,111,174,.14), transparent 70%); }
+  @media (prefers-color-scheme: light) { .glow { background: radial-gradient(60% 45% at 50% 38%, rgba(58,143,217,.16), transparent 70%), radial-gradient(45% 35% at 72% 30%, rgba(242,111,174,.12), transparent 70%); } }
+  svg.logo { width: 72px; height: auto; filter: drop-shadow(0 6px 22px rgba(142,134,236,.35)); animation: breathe 3.2s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .92; } 50% { transform: scale(1.06); opacity: 1; } }
+  .dots { display: flex; gap: 7px; justify-content: center; margin-top: 22px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--sub); opacity: .35; animation: dot 1.4s ease-in-out infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-3px); } }
+  #words { transition: opacity .4s ease; }
+  #words.quiet { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { svg.logo, .dots i { animation: none; } }
   button { font: inherit; cursor: pointer; }
   .btn { margin-top: 16px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 16px; background: var(--fill); color: var(--onfill); font-weight: 600; font-size: 16px; }
   .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
@@ -33,18 +43,22 @@
   .err { color: #FF6961; margin-top: 10px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   [hidden] { display: none !important; }
-  @media (min-width: 600px) { body { font-size: 18px; } main { width: min(520px, 100% - 64px); } h1 { font-size: 32px; } svg.logo { width: 88px; } .addr { font-size: 15px; } .btn { min-height: 56px; font-size: 18px; } .net { min-height: 64px; font-size: 18px; } }
+  @media (min-width: 600px) { body { font-size: 18px; } main { width: min(520px, 100% - 64px); } h1 { font-size: 32px; } svg.logo { width: 92px; } .addr { font-size: 15px; } .btn { min-height: 56px; font-size: 18px; } .net { min-height: 64px; font-size: 18px; } }
 </style>
 </head>
 <body>
+<div class="glow" aria-hidden="true"></div>
 <main>
   <svg class="logo" viewBox="0 0 120 118" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="26" y1="6" x2="94" y2="120"><stop offset="0" stop-color="#3A8FD9"/><stop offset=".5" stop-color="#8E86EC"/><stop offset="1" stop-color="#F26FAE"/></linearGradient></defs><g transform="translate(10,2)"><path d="M60 17C63 36 84 53 84 76C84 97 69 108 50 108C31 108 16 97 16 76C16 54 39 39 51.5 24C54 21 55 18 56 15Q58 10.5 60 17Z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/><circle cx="42" cy="77" r="5" fill="url(#g)"/><circle cx="58" cy="77" r="5" fill="url(#g)"/><path d="M45.5 88.5Q50 91.5 54.5 88.5" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></g></svg>
 
-  <section id="wait">
-    <h1 id="t">Looking for your hub…</h1>
-    <p id="m">Wake opens as soon as the hub answers.</p>
-    <p class="addr" id="a"></p>
-    <span class="spin" aria-hidden="true"></span>
+  <section id="wait" role="status" aria-live="polite">
+    <!-- Quiet for the first few seconds: usually the hub answers and Wake simply opens. -->
+    <div id="words" class="quiet">
+      <h1 id="t">Looking for your hub…</h1>
+      <p id="m">Wake opens as soon as the hub answers.</p>
+      <p class="addr" id="a"></p>
+    </div>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="row"><button class="btn ghost" id="wifiBtn" type="button" hidden>Wi-Fi</button></div>
   </section>
 
@@ -64,18 +78,29 @@
 <script>
   var HUB = "%%HUB%%";
   var $ = function (id) { return document.getElementById(id); };
-  var picking = false, chosen = null;
+  var picking = false, chosen = null, away = 0;
+  // Wake hands over here with ?since=<when the hub went away>, so the wording carries on.
+  var since = Number((location.search.match(/[?&]since=(\d+)/) || [])[1] || 0);
+  if (since && since <= Date.now()) away = since;
   $("a").textContent = HUB.replace(/^https?:\/\//, "");
 
-  function say(t, m, wifi) { $("t").textContent = t; $("m").textContent = m; $("wifiBtn").hidden = !wifi; }
+  var started = away ? 0 : Date.now();
+  function say(t, m, wifi) {
+    $("t").textContent = t; $("m").textContent = m;
+    var shown = Date.now() - started > 5000;
+    $("words").className = shown ? "" : "quiet";
+    $("wifiBtn").hidden = !wifi || !shown;
+  }
 
   // ---- waiting for the hub ----
   function check() {
     if (picking) return setTimeout(check, 2500);
     fetch("/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
       if (s.hub === "up") return location.replace(HUB + "/?screen=1&local=1");
+      if (s.hub !== "unreachable" || !s.network) away = 0;
       if (!s.network) say("No Wi-Fi", "This screen isn't connected to a network. Choose your Wi-Fi to carry on.", true);
-      else if (s.hub === "starting") say("The hub is starting up…", "This can take a few minutes after a restart or an update.", false);
+      else if (s.hub === "starting") say("The hub is starting up", "This can take a few minutes after a restart or an update. Wake opens by itself.", false);
+      else if (Date.now() - (away = away || Date.now()) < 90000) say("Reconnecting to the hub…", "If the hub is restarting or updating, this takes a minute or two.", false);
       else say("Can't reach the hub", "This screen is on " + (s.wifi ? s.wifi.ssid : "a network") + ", but the hub isn't answering. Check that the hub is plugged in and on the same Wi-Fi.", true);
       setTimeout(check, 2500);
     }).catch(function () { setTimeout(check, 2500); });
@@ -117,7 +142,7 @@
         $("join").hidden = false; $("nets").hidden = true; $("joinErr").hidden = false; $("joinErr").textContent = d.message || "Couldn't join that network.";
       }).catch(function () { $("joinGo").disabled = false; $("joinGo").textContent = "Join"; });
   }
-  function closeWifi() { picking = false; $("wifi").hidden = true; $("wait").hidden = false; say("Looking for your hub…", "Wake opens as soon as the hub answers.", false); }
+  function closeWifi() { picking = false; started = 0; $("wifi").hidden = true; $("wait").hidden = false; say("Looking for your hub…", "Wake opens as soon as the hub answers.", false); }
   $("wifiBtn").onclick = openWifi;
   $("wifiDone").onclick = closeWifi;
   $("joinBack").onclick = openWifi;

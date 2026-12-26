@@ -17,9 +17,17 @@ For the Wake page from your hub:
   displays, many DSI screens): /sys/class/backlight
 - "ddc": HDMI monitors that accept brightness commands over the cable (DDC/CI), via ddcutil
 - "none": neither works; the Wake page dims the picture instead
+
+  GET  /display                -> {"can": true|false, "orientation": "Landscape"|..., "output"}
+  POST /display {"orientation"} -> turns the picture: Landscape, Portrait, Landscape flipped,
+                                   Portrait flipped. Saved, and put back when the Pi starts.
+  The touch layer is turned with it (a libinput calibration matrix in labwc's rc.xml), so
+  taps land where the finger is.
 """
 import glob
 import json
+import re
+import xml.etree.ElementTree as ET
 import os
 import shutil
 import ssl
@@ -175,6 +183,131 @@ def find_backend():
 BACKEND = find_backend()
 
 
+# ---------- which way up the picture is ----------
+
+ORIENTATIONS = ["Landscape", "Portrait", "Landscape flipped", "Portrait flipped"]
+SAVED = os.path.join(os.environ.get("WAKE_SCREEN_DIR", HERE), "orientation")
+RC_XML = os.path.expanduser(os.environ.get("WAKE_LABWC_RC", "~/.config/labwc/rc.xml"))
+# How libinput turns touches to match the picture (by wlr-randr transform).
+TOUCH = {"normal": "1 0 0 0 1 0", "90": "0 -1 1 1 0 0", "180": "-1 0 1 0 -1 1", "270": "0 1 0 -1 0 1"}
+_display_lock = threading.Lock()
+
+
+def outputs():
+    """The connected screens from wlr-randr: [{"name", "w", "h", "transform"}]."""
+    if not shutil.which("wlr-randr"):
+        return []
+    code, out, _ = run(["wlr-randr"], timeout=5)
+    if code != 0:
+        return []
+    found, cur = [], None
+    for line in out.splitlines():
+        if line and not line[0].isspace():
+            cur = {"name": line.split()[0], "w": 0, "h": 0, "transform": "normal", "enabled": True}
+            found.append(cur)
+        elif cur is not None:
+            t = line.strip()
+            m = re.match(r"(\d+)x(\d+) px.*current", t)
+            if m:
+                cur["w"], cur["h"] = int(m.group(1)), int(m.group(2))
+            elif t.startswith("Transform:"):
+                cur["transform"] = t.split(":", 1)[1].strip()
+            elif t.startswith("Enabled:"):
+                cur["enabled"] = t.split(":", 1)[1].strip() == "yes"
+    return [o for o in found if o["enabled"] and o["w"]]
+
+
+def transform_for(choice, out):
+    """The wlr-randr transform that shows `choice` on this screen (its own shape decides)."""
+    wide = out["w"] >= out["h"]          # the screen's own mode, before turning
+    table = {"Landscape": "normal", "Portrait": "90", "Landscape flipped": "180", "Portrait flipped": "270"} if wide \
+        else {"Portrait": "normal", "Landscape": "90", "Portrait flipped": "180", "Landscape flipped": "270"}
+    return table[choice]
+
+
+def orientation_of(out):
+    for choice in ORIENTATIONS:
+        if transform_for(choice, out) == out["transform"]:
+            return choice
+    return "Landscape" if out["w"] >= out["h"] else "Portrait"
+
+
+def set_touch(transform):
+    """Turn touches the same way, in labwc's own settings, then ask labwc to reload them."""
+    try:
+        os.makedirs(os.path.dirname(RC_XML), exist_ok=True)
+        try:
+            tree = ET.parse(RC_XML)
+            root = tree.getroot()
+        except (OSError, ET.ParseError):
+            if os.path.exists(RC_XML):
+                return False                   # someone's own rc.xml we can't read: leave it alone
+            root = ET.Element("labwc_config")
+            tree = ET.ElementTree(root)
+        ns = ""
+        m = re.match(r"\{(.*)\}", root.tag)
+        if m:
+            ns = "{%s}" % m.group(1)
+        lib = root.find(f"{ns}libinput")
+        if lib is None:
+            lib = ET.SubElement(root, f"{ns}libinput")
+        dev = next((d for d in lib.findall(f"{ns}device") if d.get("category") == "touch"), None)
+        if dev is None:
+            dev = ET.SubElement(lib, f"{ns}device", {"category": "touch"})
+        cal = dev.find(f"{ns}calibrationMatrix")
+        if cal is None:
+            cal = ET.SubElement(dev, f"{ns}calibrationMatrix")
+        cal.text = TOUCH[transform]
+        tmp = RC_XML + ".wake"
+        tree.write(tmp, encoding="unicode", xml_declaration=False)
+        os.replace(tmp, RC_XML)
+        if shutil.which("labwc"):
+            run(["labwc", "--reconfigure"], timeout=5)
+        return True
+    except OSError:
+        return False
+
+
+def display_get():
+    outs = outputs()
+    if not outs:
+        return {"can": False}
+    o = outs[0]
+    return {"can": True, "orientation": orientation_of(o), "output": o["name"]}
+
+
+def display_set(choice, save=True):
+    if choice not in ORIENTATIONS:
+        return {"can": False, "error": "unknown orientation"}
+    with _display_lock:
+        outs = outputs()
+        if not outs:
+            return {"can": False}
+        for o in outs:
+            want = transform_for(choice, o)
+            if o["transform"] != want:
+                run(["wlr-randr", "--output", o["name"], "--transform", want], timeout=8)
+        set_touch(transform_for(choice, outs[0]))
+        if save:
+            try:
+                with open(SAVED, "w") as f:
+                    f.write(choice)
+            except OSError:
+                pass
+        return {"can": True, "orientation": choice, "output": outs[0]["name"]}
+
+
+def restore_orientation():
+    """When the Pi starts: put the saved way up back (the desktop forgets it)."""
+    try:
+        with open(SAVED) as f:
+            choice = f.read().strip()
+    except OSError:
+        return
+    if choice in ORIENTATIONS:
+        display_set(choice, save=False)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _allowed(self):
         return self.headers.get("Origin") == HUB_ORIGIN
@@ -225,6 +358,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"network": net, "wifi": wifi, "hub": hub_state() if net else "unreachable", "address": HUB})
         if path == "/wifi":
             return self._json(200, {"networks": wifi_list()})
+        if path == "/display":
+            if not (self._allowed() or self._from_start_page()):
+                return self._json(403, {"error": "only the Wake page from your hub"})
+            return self._json(200, display_get())
         if path != "/brightness":
             return self._json(404, {"error": "not found"})
         if not self._allowed():
@@ -250,6 +387,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "Choose a network"})
             ok, message = wifi_join(ssid, password)
             return self._json(200 if ok else 400, {"ok": ok, "message": message})
+        if self.path == "/display":
+            if not self._allowed():
+                return self._json(403, {"error": "only the Wake page from your hub"})
+            try:
+                length = min(int(self.headers.get("Content-Length") or 0), 200)
+                choice = str(json.loads(self.rfile.read(length) or b"{}").get("orientation") or "")
+            except (ValueError, TypeError, AttributeError):
+                return self._json(400, {"error": "bad request"})
+            if choice not in ORIENTATIONS:
+                return self._json(400, {"error": "orientation is one of " + ", ".join(ORIENTATIONS)})
+            return self._json(200, display_set(choice))
         if self.path != "/brightness":
             return self._json(404, {"error": "not found"})
         if not self._allowed():
@@ -273,4 +421,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"Wake Screen helper on 127.0.0.1:{PORT} for {HUB_ORIGIN}: brightness by {BACKEND.kind if BACKEND else 'none (Wake dims instead)'}", flush=True)
+    threading.Thread(target=restore_orientation, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -5,6 +5,8 @@
 // screen's room:
 //   input_number.wake_screen_<tag>_brightness   5–100 %
 //   input_select.wake_screen_<tag>_appearance   Auto / Light / Dark
+//   input_select.wake_screen_<tag>_orientation  Landscape / Portrait / … flipped
+//     (screens set up before Wake 4.7 get this one the first time an owner opens Settings › Screens)
 // The screen follows them as they change, and its own menu changes them too.
 // The screen signs in with its own Home Assistant user, "Wake screen <tag>". Wake never shows
 // that user as a person: to people it's simply the screen.
@@ -12,10 +14,14 @@
 export const SCREEN_USER = "Wake screen ";
 export const isScreenUser = (u) => (u?.name || "").startsWith(SCREEN_USER);
 export const APPEARANCES = ["Auto", "Light", "Dark"];
+export const ORIENTATIONS = ["Landscape", "Portrait", "Landscape flipped", "Portrait flipped"];
 const NUM = /^input_number\.wake_screen_([a-z0-9_]+)_brightness$/;
 
 export const brightnessId = (tag) => `input_number.wake_screen_${tag}_brightness`;
 export const appearanceId = (tag) => `input_select.wake_screen_${tag}_appearance`;
+export const orientationId = (tag) => `input_select.wake_screen_${tag}_orientation`;
+const makeOrientation = (hub, tag, initial = "Landscape") =>
+  hub.ws("input_select/create", { name: `wake screen ${tag} orientation`, options: ORIENTATIONS, icon: "mdi:screen-rotation", initial });
 
 const randomText = (n, abc = "abcdefghijkmnopqrstuvwxyz23456789") =>
   Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => abc[x % abc.length]).join("");
@@ -23,7 +29,7 @@ export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+
 
 // Make a screen: its sign-in and its two helpers. Needs an owner or admin.
 // Returns what the screen needs to sign in (handed over locked, see screen.js).
-export async function createScreen(hub, { name, room }) {
+export async function createScreen(hub, { name, room, orientation = "Landscape" }) {
   const tag = `${slug(name.replace(/\bscreen\b/i, "")) || "screen"}_${randomText(4)}`;
   const username = `screen_${tag}`;
   const password = randomText(32, "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789");
@@ -36,6 +42,8 @@ export async function createScreen(hub, { name, room }) {
     made.push(() => hub.ws("input_number/delete", { input_number_id: `wake_screen_${tag}_brightness` }));
     await hub.ws("input_select/create", { name: `wake screen ${tag} appearance`, options: APPEARANCES, icon: "mdi:theme-light-dark", initial: "Auto" });
     made.push(() => hub.ws("input_select/delete", { input_select_id: `wake_screen_${tag}_appearance` }));
+    await makeOrientation(hub, tag, ORIENTATIONS.includes(orientation) ? orientation : "Landscape");
+    made.push(() => hub.ws("input_select/delete", { input_select_id: `wake_screen_${tag}_orientation` }));
     await nameAndPlace(hub, tag, name, room);
     return { tag, u: username, p: password, name, room: room || null };
   } catch (e) {
@@ -49,6 +57,15 @@ export async function createScreen(hub, { name, room }) {
 async function nameAndPlace(hub, tag, name, room) {
   await hub.ws("config/entity_registry/update", { entity_id: brightnessId(tag), name: `${name} brightness`, area_id: room || null, hidden_by: "user" });
   await hub.ws("config/entity_registry/update", { entity_id: appearanceId(tag), name: `${name} appearance`, area_id: room || null, hidden_by: "user" });
+  await hub.ws("config/entity_registry/update", { entity_id: orientationId(tag), name: `${name} orientation`, area_id: room || null, hidden_by: "user" }).catch(() => {});
+}
+
+// Screens from before Wake 4.7 have no orientation helper yet: an owner's Wake adds it.
+export async function ensureOrientation(hub, s) {
+  if (s.hasOrientation) return;
+  await makeOrientation(hub, s.tag, s.orientation || "Landscape");
+  await hub.ws("config/entity_registry/update", { entity_id: orientationId(s.tag), name: `${s.name} orientation`, area_id: s.area || null, hidden_by: "user" }).catch(() => {});
+  s.hasOrientation = true;
 }
 
 // Every screen, from Home Assistant's entity list and states.
@@ -59,6 +76,7 @@ export async function listScreens(hub) {
     const tag = e.entity_id.match(NUM)[1];
     const bright = stateOf(e.entity_id);
     const look = stateOf(appearanceId(tag));
+    const turn = stateOf(orientationId(tag));
     const label = e.name || bright?.attributes?.friendly_name || "Wall screen";
     return {
       tag,
@@ -66,6 +84,8 @@ export async function listScreens(hub) {
       area: e.area_id || null,
       brightness: bright && !isNaN(+bright.state) ? +bright.state : null,
       appearance: look?.state && APPEARANCES.includes(look.state) ? look.state : "Auto",
+      orientation: turn?.state && ORIENTATIONS.includes(turn.state) ? turn.state : "Landscape",
+      hasOrientation: !!turn,
       online: bright?.state !== "unavailable",
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
@@ -75,6 +95,7 @@ export const renameScreen = (hub, s, name) => nameAndPlace(hub, s.tag, name, s.a
 export const moveScreen = (hub, s, room) => nameAndPlace(hub, s.tag, s.name, room);
 export const setScreenBrightness = (hub, tag, value) => hub.callService("input_number", "set_value", { entity_id: brightnessId(tag), value: Math.round(value) });
 export const setScreenAppearance = (hub, tag, look) => hub.callService("input_select", "select_option", { entity_id: appearanceId(tag), option: look });
+export const setScreenOrientation = (hub, tag, way) => hub.callService("input_select", "select_option", { entity_id: orientationId(tag), option: way });
 
 // Remove a screen: its sign-in (so it's signed out) and its helpers.
 export async function removeScreen(hub, s) {
@@ -83,4 +104,5 @@ export async function removeScreen(hub, s) {
   if (user) await hub.ws("config/auth/delete", { user_id: user.id });
   await hub.ws("input_number/delete", { input_number_id: `wake_screen_${s.tag}_brightness` }).catch(() => {});
   await hub.ws("input_select/delete", { input_select_id: `wake_screen_${s.tag}_appearance` }).catch(() => {});
+  await hub.ws("input_select/delete", { input_select_id: `wake_screen_${s.tag}_orientation` }).catch(() => {});
 }

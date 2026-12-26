@@ -31,7 +31,9 @@ with sync_playwright() as p:
     check(wait_for(pg, lambda: "starting up" in pg.inner_text("#t"), 10), "Home Assistant down: 'The hub is starting up'")
     # 3. Gateway gone: "Can't reach the hub", with a Wi-Fi button.
     subprocess.run("nginx -s stop", shell=True); time.sleep(0.5)
-    check(wait_for(pg, lambda: "Can't reach the hub" in pg.inner_text("#t"), 15), "hub gone: 'Can't reach the hub'")
+    check(wait_for(pg, lambda: "Reconnecting to the hub" in pg.inner_text("#t"), 15), "hub gone: 'Reconnecting to the hub…' first (it may be updating)")
+    pg.evaluate("away = Date.now() - 100000")
+    check(wait_for(pg, lambda: "Can't reach the hub" in pg.inner_text("#t"), 15), "after 90 s: 'Can't reach the hub'")
     check(pg.is_visible("#wifiBtn"), "with a Wi-Fi button")
     pg.screenshot(path="/tmp/shots/start-cant-reach.png")
     pg.click("#wifiBtn")
@@ -58,11 +60,12 @@ with sync_playwright() as p:
     pg.goto("https://wake.local/?demo=1&screen=1#/home"); pg.wait_for_selector("main .tile")
     navs = []
     pg.on("framenavigated", lambda fr: navs.append(fr.url))
+    pg.evaluate("sessionStorage.setItem('wakeHandOverMs', '15000')")
     pg.evaluate("window.__wakeDemoDrop(60000)")
-    check(wait_for(pg, lambda: pg.locator(".offline-cover").count() == 1, 7), "hub gone: cover after a few seconds")
+    check(wait_for(pg, lambda: pg.locator(".offline-cover").count() == 1, 12), "hub gone: calm cover after a few seconds")
     # The start page sends Wake back as ?screen=1&local=1 (no demo=1), so ending up there means it went through it.
     check(wait_for(pg, lambda: any(u.startswith("http://127.0.0.1:8765/") for u in navs) or ("local=1" in here(pg) and "demo=1" not in here(pg)), 30),
-          f"after 20 s: hands over to the screen's own start page ({here(pg)[:45]})")
+          f"after a while: hands over to the screen's own start page ({here(pg)[:45]})")
     check(not errs, f"no errors {errs[:2]}")
     ctx.close()
     b.close()

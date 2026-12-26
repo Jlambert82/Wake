@@ -20,7 +20,7 @@ with sync_playwright() as p:
     check(pg.locator(".tabbar-wrap button[aria-label=Add]").count() == 1, "owner on a screen: + button is there")
     pg.click("button[aria-label='Screen settings']"); time.sleep(1.5)
     check(pg.locator(".sheet a:has-text('Wake Settings')").count() == 1, "screen menu has Wake Settings for an owner")
-    note = pg.locator(".sheet .gr.stack small").inner_text()
+    note = pg.locator(".sheet .gr.stack small").first.inner_text()
     check("backlight" in note, f"brightness uses the screen's backlight via the helper ({note})")
     pg.screenshot(path="/tmp/shots/menu-dark.png")
     rng = pg.locator(".sheet input[type=range]")

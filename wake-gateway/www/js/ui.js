@@ -261,6 +261,28 @@ export function spinner(text) {
   return h("div", { class: "loading" }, h("span", { class: "spin", "aria-hidden": "true" }), text ? h("span", {}, text) : null);
 }
 
+// The one full-screen status view for starting up, reconnecting and setting up: the Wake drop
+// breathing on the glow, a title, a line of text, and three soft dots while something's happening.
+// The same look is in index.html (before anything loads) and in the Pi's own start page.
+export function statusView({ title = "", text = "", busy = true, actions = null, extra = null } = {}) {
+  const t = h("h1", { class: "status-title" }, title);
+  const p = h("p", { class: "status-text" }, text);
+  const el = h("div", { class: "status-screen", role: "status", "aria-live": "polite" },
+    h("div", { class: "status-glow", "aria-hidden": "true" }),
+    h("div", { class: "status-body" },
+      h("div", { class: "status-logo" }, wakeLogo(72, { shadow: false })),
+      t, p, extra,
+      h("div", { class: "dots", "aria-hidden": "true", hidden: !busy }, h("i"), h("i"), h("i")),
+      actions ? h("div", { class: "status-actions" }, actions) : null));
+  el.set = (next) => {
+    if (next.title !== undefined) t.textContent = next.title;
+    if (next.text !== undefined) p.textContent = next.text;
+    t.hidden = !t.textContent; p.hidden = !p.textContent;
+  };
+  el.set({ title, text });
+  return el;
+}
+
 export function empty(iconName, title, text, action) {
   return h("div", { class: "empty" },
     h("div", { class: "empty-icon" }, icon(iconName, 28)),
