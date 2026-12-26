@@ -3,11 +3,11 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.4";
-import { theme, setTheme } from "./appearance.js?v=4.6.4";
-import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.4";
-import { backdrop } from "./art.js?v=4.6.4";
-import qrcode from "./vendor/qrcode.js?v=4.6.4";
+import { h, clear, icon, spinner, wakeLogo, sheet, toast, statusView } from "./ui.js?v=4.7.0";
+import { theme, setTheme } from "./appearance.js?v=4.7.0";
+import { brightnessId, appearanceId, orientationId, ORIENTATIONS, setScreenBrightness, setScreenAppearance, setScreenOrientation } from "./screens.js?v=4.7.0";
+import { backdrop } from "./art.js?v=4.7.0";
+import qrcode from "./vendor/qrcode.js?v=4.7.0";
 
 const FLAG = "wakeScreen";
 const ROOM = "wakeScreenRoom";
@@ -155,46 +155,62 @@ export function pairScreen(root, hub, { onDone, onPassword, notice }) {
 
 // ---------- "Can't reach the hub" ----------
 
-// Covers the page while the live connection is down for more than a few seconds,
-// and goes away by itself when the hub is back (then the page is reloaded with fresh states).
-// - No network at all: says so ("No Wi-Fi") instead of blaming the hub.
-// - On a wall screen opened from the Pi's own start page: after 20 seconds it hands over to
-//   that page, which keeps working without the hub and can change the Wi-Fi.
+// When the live connection drops:
+// - after a moment, a small "Reconnecting…" pill (a short blip never covers the screen);
+// - after 8 seconds, the calm status view. For the first minute it says it's reconnecting
+//   (most often the hub is restarting or updating), then "Can't reach the hub". With no
+//   network at all it says "No Wi-Fi".
+// - A wall screen opened from the Pi's own start page hands over to it when there's no
+//   network for 20 seconds (it can change the Wi-Fi), or the hub has been away for a minute.
+// - Back again: everything fades away and the page refreshes quietly.
 // - The hub no longer accepts this sign-in (the screen was removed): onSignedOut.
 export function offlineWatch(hub, { onBack, onSignedOut }) {
-  let timer = null;
-  let handover = null;
-  let cover = null;
-  let downSince = 0;
-  const words = () => navigator.onLine === false
-    ? ["No Wi-Fi", "This device isn't connected to a network. Wake carries on by itself when it's back."]
-    : ["Can't reach the hub", "Check that the hub is plugged in and your Wi-Fi is working. Wake carries on by itself as soon as the hub is back."];
-  const title = h("h2", {});
-  const text = h("p", { class: "muted" });
-  const draw = () => { const [t, p] = words(); title.textContent = t; text.textContent = p; if (cover) cover.setAttribute("aria-label", t); };
-  const show = () => {
-    cover = h("div", { class: "offline-cover", role: "alertdialog", "aria-live": "assertive" },
-      h("div", { class: "offline-card" }, wakeLogo(58), title, text, spinner("Trying again…")));
-    draw();
+  let pill = null, cover = null, timers = [], downSince = 0;
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const words = () => {
+    const away = Date.now() - downSince;
+    if (navigator.onLine === false) return { title: "No Wi-Fi", text: "This device isn't connected to a network. Wake carries on by itself when it's back." };
+    if (away < 60000) return { title: "Reconnecting to the hub…", text: "If the hub is restarting or updating, this takes a minute or two." };
+    return { title: "Can't reach the hub", text: "Check that the hub is plugged in and on the same Wi-Fi. Wake carries on by itself as soon as it's back." };
+  };
+  const refresh = () => { if (cover) cover.set(words()); };
+  const showPill = () => {
+    if (pill || cover) return;
+    pill = h("div", { class: "reconnect-pill", role: "status" }, h("div", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), "Reconnecting…");
+    document.body.append(pill);
+  };
+  const showCover = () => {
+    if (cover) return;
+    pill?.remove(); pill = null;
+    cover = statusView(words());
+    cover.classList.add("offline-cover");
     document.body.append(cover);
-    if (isScreen() && hasLocalPage()) handover = setTimeout(() => { location.href = LOCAL_PAGE; }, 20000);
+    const tick = setInterval(() => { if (!cover) return clearInterval(tick); refresh(); maybeHandOver(); }, 2000);
   };
-  window.addEventListener("offline", draw);
-  window.addEventListener("online", draw);
-  const hide = () => {
-    clearTimeout(timer); timer = null;
-    clearTimeout(handover); handover = null;
-    if (cover) { cover.remove(); cover = null; }
+  const maybeHandOver = () => {
+    if (!isScreen() || !hasLocalPage()) return;
+    const away = Date.now() - downSince;
+    const after = Number(sessionStorage.getItem("wakeHandOverMs")) || 60000;   // tests make it shorter
+    if ((navigator.onLine === false && away > 20000) || away > after) location.href = `${LOCAL_PAGE}?since=${downSince}`;
   };
+  const clearAll = () => {
+    timers.forEach(clearTimeout); timers = [];
+    pill?.remove(); pill = null;
+    if (cover) { const c = cover; cover = null; c.style.transition = "opacity .3s"; c.style.opacity = "0"; setTimeout(() => c.remove(), 320); }
+  };
+  window.addEventListener("offline", refresh);
+  window.addEventListener("online", refresh);
   hub.onStatus((kind) => {
-    if (kind === "signedout") { hide(); downSince = 0; return onSignedOut(); }
+    if (kind === "signedout") { clearAll(); downSince = 0; return onSignedOut(); }
     if (kind === "down") {
-      if (!downSince) downSince = Date.now();
-      if (!timer && !cover) timer = setTimeout(show, 4000);
+      if (downSince) return;
+      downSince = Date.now();
+      later(1500, showPill);
+      later(8000, showCover);
     } else {
-      const was = !!cover || (downSince && Date.now() - downSince > 1500);
+      const was = downSince && Date.now() - downSince > 1500;
       downSince = 0;
-      hide();
+      clearAll();
       if (was) onBack();
     }
   });
@@ -205,6 +221,7 @@ export function offlineWatch(hub, { onBack, onSignedOut }) {
 const HELPER = "http://127.0.0.1:8765";
 const DIM = "wakeDim";
 const FULL = "wakeFullscreen";
+const TURNED = "wakeTurnSynced";
 
 // Ask the Wake Screen helper on the Pi (helper.py) about the screen's real brightness.
 async function helper(method, value) {
@@ -217,6 +234,29 @@ async function helper(method, value) {
     });
     return res.ok ? res.json() : { kind: "none" };
   } catch (_) { return { kind: "none" }; } finally { clearTimeout(t); }
+}
+
+// Which way up the picture is. Only the Pi's helper can turn it (and the touch with it); on
+// other screens, the device itself decides.
+async function display(orientation) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const res = await fetch(`${HELPER}/display`, {
+      method: orientation ? "POST" : "GET", signal: ctl.signal, cache: "no-store",
+      ...(orientation ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orientation }) } : {}),
+    });
+    return res.ok ? res.json() : { can: false };
+  } catch (_) { return { can: false }; } finally { clearTimeout(t); }
+}
+let turning = null;
+async function applyOrientation(way) {
+  if (!ORIENTATIONS.includes(way)) return;
+  const now = await display();
+  if (!now.can || now.orientation === way) return;
+  if (turning === way) return;
+  turning = way;
+  try { await display(way); } finally { turning = null; }
 }
 
 // Set the screen's brightness: its real backlight through the helper when it can, otherwise
@@ -240,11 +280,22 @@ export async function followScreenControls(hub) {
       const want = st.state.toLowerCase();
       if (theme() !== want) setTheme(want);
     }
+    if (st.entity_id === orientationId(tag) && synced) applyOrientation(st.state);
   };
+  // The first time, the screen keeps the way up it already is (it may have been turned in the
+  // Pi's own settings) and tells Home Assistant; from then on it follows the setting.
+  let synced = store(TURNED) === tag;
   try {
     const [states, reg] = await Promise.all([hub.ws("get_states"), hub.ws("config/entity_registry/list")]);
     apply(states.find((s) => s.entity_id === brightnessId(tag)));
     apply(states.find((s) => s.entity_id === appearanceId(tag)));
+    const turnState = states.find((s) => s.entity_id === orientationId(tag));
+    if (!synced && turnState) {
+      const now = await display();
+      if (now.can && now.orientation !== turnState.state) await setScreenOrientation(hub, tag, now.orientation).catch(() => {});
+      if (now.can) { store(TURNED, tag); synced = true; }
+    }
+    if (synced) apply(turnState);
     const e = reg.find((x) => x.entity_id === brightnessId(tag));
     if (e) { store(ROOM, e.area_id || null); store(NAME, (e.name || "").replace(/\s*brightness$/i, "") || screenName()); }
   } catch (_) { /* keep the last settings */ }
@@ -301,6 +352,40 @@ export function screenMenu({ hub, admin, onSignOut }) {
       if (tag) setScreenBrightness(hub, tag, v).catch(() => {});   // so the Wake app shows it too
     }, 150);
   });
+  // Landscape / Portrait, and upside down (only where the Pi's helper can turn the picture)
+  const turnRow = h("div", { class: "gr stack", hidden: true });
+  const flip = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Upside down" });
+  const flipRow = h("div", { class: "gr", hidden: true }, h("span", { class: "ri" }, icon("reset", 16)), h("span", { class: "lbl" }, "Upside down", h("small", {}, "For a screen mounted the other way up")), flip);
+  let way = "Landscape";
+  const turnSeg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Orientation" },
+    ["Landscape", "Portrait"].map((v) => {
+      const r = h("input", { type: "radio", name: "wake-turn", value: v });
+      r.addEventListener("change", () => choose());
+      return h("label", {}, r, h("span", {}, v));
+    }));
+  const turnNote = h("small", { class: "muted" }, "");
+  turnRow.append(h("span", { class: "caps" }, "Orientation"), turnSeg, turnNote);
+  const choose = async () => {
+    const base = turnSeg.querySelector("input:checked")?.value || "Landscape";
+    const next = flip.checked ? `${base} flipped` : base;
+    if (next === way) return;
+    way = next;
+    turnNote.textContent = "Turning the screen…";
+    s.close();
+    if (tag) setScreenOrientation(hub, tag, next).catch(() => {});   // so the Wake app shows it too
+    const r = await display(next);
+    if (!r.can) toast("Couldn't turn this screen", "error");
+  };
+  flip.addEventListener("change", choose);
+  display().then((r) => {
+    if (!r.can) return;
+    way = r.orientation || "Landscape";
+    const base = way.replace(" flipped", "");
+    turnSeg.querySelector(`input[value="${base}"]`).checked = true;
+    flip.checked = way.endsWith("flipped");
+    turnRow.hidden = false; flipRow.hidden = false;
+    turnNote.textContent = "Touch turns with it.";
+  });
   // Full screen
   const canFull = document.fullscreenEnabled && !kiosk();
   const full = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Full screen", checked: !!document.fullscreenElement || store(FULL) === "1" });
@@ -316,6 +401,7 @@ export function screenMenu({ hub, admin, onSignOut }) {
     h("section", { class: "group glass" },
       h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Appearance"), seg),
       h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Brightness"), range, note),
+      turnRow, flipRow,
       canFull ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("grid", 16)), h("span", { class: "lbl" }, "Full screen", h("small", {}, "Hide the Pi's desktop and title bar")), full) : null),
     h("section", { class: "group glass" },
       admin ? h("a", { class: "gr", href: "#/settings", onclick: () => s.close() }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings"), icon("chevron", 18)) : null,

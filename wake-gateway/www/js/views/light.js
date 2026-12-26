@@ -2,9 +2,9 @@
 // the name and room at the top, a wide ON pill, a tall bar that fills with the light's own
 // colour, and a panel along the bottom with Color / White, colour circles and thin sliders.
 
-import { h, clear, icon, toast, select, sheet } from "../ui.js?v=4.6.4";
-import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn } from "../data.js?v=4.6.4";
-import { watch, remember, recall } from "../tiles.js?v=4.6.4";
+import { h, clear, icon, toast, select, sheet } from "../ui.js?v=4.7.0";
+import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn } from "../data.js?v=4.7.0";
+import { watch, remember, recall } from "../tiles.js?v=4.7.0";
 
 // The app's eight quick colours. Purple is the app's own (150, 70, 255).
 const QUICK = [

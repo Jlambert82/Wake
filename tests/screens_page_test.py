@@ -26,7 +26,7 @@ with sync_playwright() as p:
     # Phone: the screen's controls exist, hidden from device lists, and it's not in People.
     ents = ph.evaluate("window.__wakeDemoHub.ws('config/entity_registry/list')")
     mine = [e for e in ents if e["entity_id"].startswith(("input_number.wake_screen_", "input_select.wake_screen_"))]
-    check(len(mine) == 2 and all(e.get("hidden_by") == "user" and e.get("area_id") == room for e in mine), f"setup made brightness + appearance, in {rname}, hidden from device lists")
+    check(len(mine) == 3 and all(e.get("hidden_by") == "user" and e.get("area_id") == room for e in mine), f"setup made brightness + appearance + orientation, in {rname}, hidden from device lists")
     check(mine and mine[0]["name"].startswith(f"{rname} screen"), f"named after the screen ({mine[0]['name'] if mine else '-'})")
     ph.goto(f"{B}/?demo=1&screen=0#/settings/people"); time.sleep(1.2)
     check("Wake screen" not in ph.inner_text("main"), "screens aren't listed in People")
@@ -36,9 +36,12 @@ with sync_playwright() as p:
     check(ph.locator(".screen-card").count() == 1 and f"{rname} screen".lower() in ph.inner_text(".screen-card h2").lower(), f"Screens lists it by name ({ph.locator('.screen-card h2').all_inner_texts()})")
     ph.locator(".screen-card input[type=range]").evaluate("r => { r.value = 30; r.dispatchEvent(new Event('input')); }"); time.sleep(0.8)
     ph.click(".screen-card .seg label:has-text('Light')"); time.sleep(0.5)
+    ph.click(".screen-card .seg label:has-text('Portrait')"); time.sleep(0.5)
+    ph.locator(".screen-card input[role=switch]").check(); time.sleep(0.5)
     sts = ph.evaluate("window.__wakeDemoHub.ws('get_states')")
-    val = {s["entity_id"].split(".")[0]: s["state"] for s in sts if "wake_screen_" in s["entity_id"]}
-    check(val.get("input_number") == "30" and val.get("input_select") == "Light", f"Screens page changes them ({val})")
+    val = {s["entity_id"].rsplit("_", 1)[1]: s["state"] for s in sts if "wake_screen_" in s["entity_id"]}
+    check(val.get("brightness") == "30" and val.get("appearance") == "Light", f"Screens page changes brightness and appearance ({val})")
+    check(val.get("orientation") == "Portrait flipped", f"and orientation: Portrait + Upside down ({val.get('orientation')})")
     ph.screenshot(path="/tmp/shots/settings-screens.png")
     ph.goto(f"{B}/?demo=1&screen=0#/home"); time.sleep(1)
     check("brightness" not in ph.inner_text("main").lower(), "the screen's controls don't show up as devices")

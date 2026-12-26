@@ -9,12 +9,21 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Wake</title>
   <link rel="icon" href="img/wake.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/wake.css?v=4.6.4">
+  <link rel="stylesheet" href="css/wake.css?v=4.7.0">
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <!-- Shown until Wake starts (the same status view the app uses), so there's never a blank page. -->
+    <div class="status-screen" role="status" aria-label="Wake is starting">
+      <div class="status-glow" aria-hidden="true"></div>
+      <div class="status-body">
+        <div class="status-logo"><img src="img/wake.svg" alt=""></div>
+        <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
   <noscript>Wake setup needs JavaScript turned on.</noscript>
-  <script src="js/boot.js?v=4.6.4"></script>
-  <script type="module" src="js/app.js?v=4.6.4"></script>
+  <script src="js/boot.js?v=4.7.0"></script>
+  <script type="module" src="js/app.js?v=4.7.0"></script>
 </body>
 </html>

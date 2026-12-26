@@ -1,3 +1,12 @@
+## 1.4.0
+- Wake website 4.7.0, a finished feel for wall screens:
+  - **One calm look for every wait:** starting up, reconnecting, the hub restarting or updating, and the screen's own start page all show the Wake drop gently breathing, with one clear line of what's happening. No more blank pages or spinners.
+  - **Short blips stay out of the way:** a small "Reconnecting…" pill shows first. Only if it lasts does the full view appear, and it says "Reconnecting to the hub…" for the first minute (the usual case during an update) before "Can't reach the hub". Wake carries on by itself when the hub is back.
+  - **During an update** Wake says "Wake is updating" and opens again by itself, instead of an error.
+  - **Landscape or portrait:** each screen has an Orientation setting (Landscape / Portrait, and Upside down) in its own menu and in Settings › Screens. The Pi turns the picture and the touch with it.
+  - **Bottom bar:** on wall screens, cards scrolling behind the bottom bar fade out instead of looking cut off.
+- Wake Screen (the Pi's software): turns the screen, keeps the start page in the same look, and keeps itself up to date. Run the setup line on the Pi once more to get this.
+
 ## 1.3.4
 - Wake website 4.6.4, look and spacing:
   - **Wall screens:** a bigger bottom bar (bigger buttons, icons and labels) and a bigger date and top buttons, for reading across the room and tapping with a finger.
