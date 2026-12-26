@@ -1,8 +1,8 @@
 // Wake's own sign-in screen (uses Home Assistant's login flow underneath).
 
-import { backdrop } from "../art.js?v=4.7.0";
-import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.7.0";
-import { logo } from "../brand.js?v=4.7.0";
+import { backdrop } from "../art.js?v=4.8.0";
+import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.8.0";
+import { logo } from "../brand.js?v=4.8.0";
 
 export function login(root, hub, { onDone, onChangeHub, onCode }) {
   const user = h("input", { type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });

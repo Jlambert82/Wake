@@ -1,3 +1,13 @@
+## 1.5.0
+- Wake website 4.8.0, wall screens:
+  - **Touch after turning the screen:** if taps land in the wrong place after switching to portrait, the screen asks you to touch a dot. One tap shows how far off touch is; the Pi corrects it and remembers it for that way up. "Line up touch" is also on the screen's settings page.
+  - **No more address at the bottom of the screen** when tapping buttons and links.
+  - **This screen** (the gear on a wall screen) is now a full settings page: connection, the hub, Home Assistant, Wake Gateway, Wake and Wake Screen versions, the device, system, browser, display, temperature, memory, storage and uptime; Wi-Fi (see and change the network); appearance, brightness, orientation and full screen; **Check for updates** and the **time updates install** every day; **Restart Wake**, **Restart screen**, sign out, and **Reset this screen** (back to the setup code).
+  - The setup code page has a **Wi-Fi** button on a Pi.
+  - **Settings › Screens** shows whether each screen is online, its versions, device, display, Wi-Fi and IP address, its update time, and **Check for updates** and **Restart** buttons. Screens reset on the screen are removed here by themselves.
+- New gateway address `/wake-version` (the gateway's version, for the screen's settings page).
+- Wake Screen 1.5.0 (the Pi's software, updates by itself): touch correction, screen details, updates on demand, restart, Wi-Fi from the settings page.
+
 ## 1.4.0
 - Wake website 4.7.0, a finished feel for wall screens:
   - **One calm look for every wait:** starting up, reconnecting, the hub restarting or updating, and the screen's own start page all show the Wake drop gently breathing, with one clear line of what's happening. No more blank pages or spinners.

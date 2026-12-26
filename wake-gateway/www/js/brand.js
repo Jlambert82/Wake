@@ -1,5 +1,5 @@
 // Wake wordmark: the mascot plus the name.
-import { h } from "./ui.js?v=4.7.0";
+import { h } from "./ui.js?v=4.8.0";
 
 export function logo(size = "md") {
   return h("div", { class: `logo ${size}` },

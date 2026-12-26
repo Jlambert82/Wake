@@ -21,9 +21,19 @@ For the Wake page from your hub:
   GET  /display                -> {"can": true|false, "orientation": "Landscape"|..., "output"}
   POST /display {"orientation"} -> turns the picture: Landscape, Portrait, Landscape flipped,
                                    Portrait flipped. Saved, and put back when the Pi starts.
-  The touch layer is turned with it (a libinput calibration matrix in labwc's rc.xml), so
-  taps land where the finger is.
+  The touch layer is turned with it (a libinput calibration matrix in labwc's rc.xml).
+  POST /touch {"turn": 0-3}     after the screen's "touch the dot" check: how far touches
+                                were turned from where the finger was. The helper corrects the
+                                matrix, remembers it for that way up, and learns whether this
+                                desktop turns touches by itself.
+
+The screen's own settings page (all only for the Wake page from your hub):
+  GET  /info                   this screen: software version, Pi model, system, Chromium,
+                               network, Wi-Fi, display, temperature, memory, storage, uptime
+  POST /update                 get the newest screen software now (then the helper restarts)
+  POST /restart {"what": "screen"}   restart the Pi
 """
+VERSION = "1.5.0"
 import glob
 import json
 import re
@@ -232,8 +242,91 @@ def orientation_of(out):
     return "Landscape" if out["w"] >= out["h"] else "Portrait"
 
 
+IDENTITY = "1 0 0 0 1 0"
+TOUCH_FILE = os.path.join(os.environ.get("WAKE_SCREEN_DIR", HERE), "touch.json")
+
+
+def touch_state():
+    try:
+        with open(TOUCH_FILE) as f:
+            st = json.load(f)
+            return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_touch_state(st):
+    try:
+        tmp = TOUCH_FILE + ".new"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, TOUCH_FILE)
+    except OSError:
+        pass
+
+
+def touch_matrix_for(transform):
+    """What we believe is right for this way up: what the check found, else what we've learned."""
+    st = touch_state()
+    if transform in st.get("fixed", {}):
+        return st["fixed"][transform]
+    if st.get("mode") == "compositor":       # this desktop turns touches with the picture itself
+        return IDENTITY
+    return TOUCH[transform]
+
+
+def _mat(text):
+    a, b, c, d, e, f = (float(x) for x in text.split())
+    return [[a, b, c], [d, e, f], [0.0, 0.0, 1.0]]
+
+
+def _text(m):
+    vals = [m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2]]
+    return " ".join(str(int(round(v))) for v in vals)
+
+
+def _mul(x, y):
+    return [[sum(x[i][k] * y[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def correct_touch(turn):
+    """Touches landed `turn` quarter turns (u,v → 1-v,u each) away from the finger: undo that."""
+    outs = outputs()
+    transform = outs[0]["transform"] if outs else "normal"
+    st = touch_state()
+    current = st.get("current") or touch_matrix_for(transform)
+    fixed = current
+    if turn % 4:
+        undo = _mat(TOUCH[{1: "270", 2: "180", 3: "90"}[turn % 4]])
+        fixed = _text(_mul(undo, _mat(current)))
+    st.setdefault("fixed", {})[transform] = fixed
+    st.setdefault("checked", [])
+    if transform not in st["checked"]:
+        st["checked"].append(transform)
+    if transform != "normal":
+        if fixed == IDENTITY:
+            st["mode"] = "compositor"
+        elif fixed == TOUCH[transform]:
+            st["mode"] = "matrix"
+    save_touch_state(st)
+    if fixed != current:
+        set_touch_matrix(fixed)
+    return {"ok": True, "matrix": fixed, "changed": fixed != current}
+
+
+def touch_checked(transform):
+    return transform == "normal" or transform in touch_state().get("checked", [])
+
+
 def set_touch(transform):
-    """Turn touches the same way, in labwc's own settings, then ask labwc to reload them."""
+    return set_touch_matrix(touch_matrix_for(transform))
+
+
+def set_touch_matrix(matrix):
+    """Turn touches, in labwc's own settings, then ask labwc to reload them."""
+    st = touch_state()
+    st["current"] = matrix
+    save_touch_state(st)
     try:
         os.makedirs(os.path.dirname(RC_XML), exist_ok=True)
         try:
@@ -257,7 +350,7 @@ def set_touch(transform):
         cal = dev.find(f"{ns}calibrationMatrix")
         if cal is None:
             cal = ET.SubElement(dev, f"{ns}calibrationMatrix")
-        cal.text = TOUCH[transform]
+        cal.text = matrix
         tmp = RC_XML + ".wake"
         tree.write(tmp, encoding="unicode", xml_declaration=False)
         os.replace(tmp, RC_XML)
@@ -273,7 +366,8 @@ def display_get():
     if not outs:
         return {"can": False}
     o = outs[0]
-    return {"can": True, "orientation": orientation_of(o), "output": o["name"]}
+    return {"can": True, "orientation": orientation_of(o), "output": o["name"], "touchChecked": touch_checked(o["transform"]),
+            "size": f'{o["w"]}x{o["h"]}'}
 
 
 def display_set(choice, save=True):
@@ -294,7 +388,144 @@ def display_set(choice, save=True):
                     f.write(choice)
             except OSError:
                 pass
-        return {"can": True, "orientation": choice, "output": outs[0]["name"]}
+        t = transform_for(choice, outs[0])
+        return {"can": True, "orientation": choice, "output": outs[0]["name"], "touchChecked": touch_checked(t)}
+
+
+# ---------- about this screen ----------
+
+def _read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip().strip("\x00")
+    except OSError:
+        return default
+
+
+_chromium = None
+
+
+def chromium_version():
+    global _chromium
+    if _chromium is None:
+        _chromium = ""
+        for name in ("chromium", "chromium-browser"):
+            if shutil.which(name):
+                code, out, _ = run([name, "--version"], 15)
+                if code == 0 and out:
+                    _chromium = out.replace("Chromium ", "").split()[0]
+                    break
+    return _chromium
+
+
+def os_name():
+    for line in _read("/etc/os-release").splitlines():
+        if line.startswith("PRETTY_NAME="):
+            return line.split("=", 1)[1].strip('"')
+    return ""
+
+
+def ip_address():
+    code, out, _ = run(["hostname", "-I"], 3)
+    return out.split()[0] if code == 0 and out else ""
+
+
+def uptime_s():
+    try:
+        return int(float(_read("/proc/uptime", "0").split()[0]))
+    except (ValueError, IndexError):
+        return 0
+
+
+def temperature():
+    t = _read("/sys/class/thermal/thermal_zone0/temp")
+    return round(int(t) / 1000, 1) if t.isdigit() else None
+
+
+def memory():
+    info = {}
+    for line in _read("/proc/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        if v.strip().split()[0:1]:
+            info[k] = int(v.strip().split()[0])
+    if "MemTotal" not in info:
+        return None
+    return {"total_mb": info["MemTotal"] // 1024, "free_mb": info.get("MemAvailable", 0) // 1024}
+
+
+def storage():
+    try:
+        st = os.statvfs(os.path.expanduser("~"))
+        return {"total_gb": round(st.f_blocks * st.f_frsize / 1e9, 1), "free_gb": round(st.f_bavail * st.f_frsize / 1e9, 1)}
+    except OSError:
+        return None
+
+
+def info():
+    net, wifi = network()
+    outs = outputs()
+    return {
+        "version": VERSION, "hub": HUB, "model": _read("/proc/device-tree/model") or "",
+        "os": os_name(), "kernel": os.uname().release, "hostname": os.uname().nodename,
+        "chromium": chromium_version(), "network": net, "wifi": wifi, "ip": ip_address(),
+        "display": ({"output": outs[0]["name"], "size": f'{outs[0]["w"]}x{outs[0]["h"]}', "orientation": orientation_of(outs[0])} if outs else None),
+        "brightness": BACKEND.kind if BACKEND else "none", "temperature": temperature(), "memory": memory(),
+        "storage": storage(), "uptime": uptime_s(), "last_update": UPDATES.get("last"),
+    }
+
+
+# ---------- keeping the screen software up to date ----------
+
+BASE = os.environ.get("WAKE_SCREEN_BASE", "https://raw.githubusercontent.com/Jlambert82/Wake/main/wake-screen").rstrip("/")
+UPDATES = {"last": None}
+_update_lock = threading.Lock()
+
+
+def _fetch(url):
+    with urllib.request.urlopen(url, timeout=30) as r:      # TLS checked: GitHub, not the hub
+        return r.read()
+
+
+def update_now():
+    """Download the newest helper.py and start.html; use them only if they're complete and run."""
+    import time
+    with _update_lock:
+        UPDATES["last"] = int(time.time())
+        try:
+            new_helper, new_page = _fetch(f"{BASE}/helper.py"), _fetch(f"{BASE}/start.html")
+        except (OSError, ValueError) as e:
+            return {"ok": False, "message": "Couldn't reach the update server. Check the internet connection.", "detail": str(e)[:120]}
+        if b"Wake Screen helper" not in new_helper or b"Looking for your hub" not in new_page:
+            return {"ok": False, "message": "The download looked incomplete. Try again later."}
+        try:
+            compile(new_helper, "helper.py", "exec")
+        except SyntaxError:
+            return {"ok": False, "message": "The download looked broken. Try again later."}
+        m = re.search(rb'^VERSION = "([^"]+)"', new_helper, re.M)
+        newest = m.group(1).decode() if m else "?"
+        with open(os.path.join(HERE, "helper.py"), "rb") as f:
+            same = f.read() == new_helper
+        with open(os.path.join(HERE, "start.html"), "rb") as f:
+            same = same and f.read() == new_page
+        if same:
+            return {"ok": True, "updated": False, "version": VERSION, "message": f"Up to date ({VERSION})."}
+        for name, data in (("start.html", new_page), ("helper.py", new_helper)):
+            tmp = os.path.join(HERE, name + ".new")
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, os.path.join(HERE, name))
+        # Restart with the new copy a moment after answering (run.sh starts it again).
+        threading.Timer(1.0, lambda: os._exit(0)).start()
+        return {"ok": True, "updated": True, "version": newest, "message": f"Updated to {newest}."}
+
+
+def restart_pi():
+    for cmd in (["systemctl", "reboot"], ["sudo", "-n", "reboot"]):
+        if shutil.which(cmd[0]):
+            code, _, _ = run(cmd, 10)
+            if code == 0:
+                return True
+    return False
 
 
 def restore_orientation():
@@ -358,6 +589,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"network": net, "wifi": wifi, "hub": hub_state() if net else "unreachable", "address": HUB})
         if path == "/wifi":
             return self._json(200, {"networks": wifi_list()})
+        if path == "/info":
+            if not self._allowed():
+                return self._json(403, {"error": "only the Wake page from your hub"})
+            return self._json(200, info())
         if path == "/display":
             if not (self._allowed() or self._from_start_page()):
                 return self._json(403, {"error": "only the Wake page from your hub"})
@@ -374,8 +609,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"kind": "none"})
 
     def do_POST(self):
+        if self.path in ("/update", "/restart", "/touch"):
+            if not self._allowed():
+                return self._json(403, {"error": "only the Wake page from your hub"})
+            try:
+                length = min(int(self.headers.get("Content-Length") or 0), 200)
+                data = json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(data, dict):
+                    raise ValueError
+            except (ValueError, TypeError):
+                return self._json(400, {"error": "bad request"})
+            if self.path == "/update":
+                return self._json(200, update_now())
+            if self.path == "/restart":
+                if data.get("what") != "screen":
+                    return self._json(400, {"error": "what is \"screen\""})
+                return self._json(200, {"ok": restart_pi()})
+            try:
+                turn = int(data.get("turn"))
+            except (TypeError, ValueError):
+                return self._json(400, {"error": "turn is 0-3"})
+            if not 0 <= turn <= 3:
+                return self._json(400, {"error": "turn is 0-3"})
+            return self._json(200, correct_touch(turn))
         if self.path == "/wifi":
-            if not self._from_start_page():
+            if not (self._from_start_page() or self._allowed()):
                 return self._json(403, {"error": "only from this screen"})
             try:
                 length = min(int(self.headers.get("Content-Length") or 0), 600)

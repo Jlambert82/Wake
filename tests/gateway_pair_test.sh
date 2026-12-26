@@ -20,7 +20,7 @@ PY
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$T/key.pem" -out "$T/cert.pem" \
     -days 30 -subj "/CN=wake.local" -addext "subjectAltName=DNS:wake.local" 2>/dev/null
 cp "$REPO/wake-gateway/rootfs/etc/nginx/wake_pair.js" /etc/nginx/wake_pair.js
-sed -e "s#%%CERT%%#$T/cert.pem#g" -e "s#%%KEY%%#$T/key.pem#g" -e "s#%%UPSTREAM%%#127.0.0.1:18123#g" -e "s#%%HSTS%%##g" \
+sed -e "s#%%CERT%%#$T/cert.pem#g" -e "s#%%KEY%%#$T/key.pem#g" -e "s#%%UPSTREAM%%#127.0.0.1:18123#g" -e "s#%%HSTS%%##g" -e "s#%%VERSION%%#test#g" \
     "$REPO/wake-gateway/rootfs/etc/nginx/nginx.conf.tmpl" > /etc/nginx/nginx.conf
 [[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' /etc/nginx/nginx.conf
 printf 'proxy_set_header Host $host;\nproxy_set_header X-Forwarded-For "";\n' > /etc/nginx/forward.conf
