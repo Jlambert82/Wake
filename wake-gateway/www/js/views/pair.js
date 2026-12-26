@@ -2,10 +2,10 @@
 // Makes the screen (its sign-in and its brightness and appearance controls, see screens.js),
 // then hands the sign-in to the screen through the hub, locked with the key from the code.
 
-import { h, clear, icon, busy, toast, select, empty, field } from "../ui.js?v=4.6.2";
-import { loadHome } from "../store.js?v=4.6.2";
-import { validKey, pairId, seal } from "../screen.js?v=4.6.2";
-import { createScreen, removeScreen } from "../screens.js?v=4.6.2";
+import { h, clear, icon, busy, toast, select, empty, field } from "../ui.js?v=4.6.3";
+import { loadHome } from "../store.js?v=4.6.3";
+import { validKey, pairId, seal } from "../screen.js?v=4.6.3";
+import { createScreen, removeScreen } from "../screens.js?v=4.6.3";
 
 const ADMIN_GROUP = "system-admin";
 
@@ -51,12 +51,18 @@ export async function pairPage(ctx, key) {
       const id = await pairId(key);
       made = await createScreen(hub, { name, room: roomSel.value || null });
       await hub.pairPut(id, await seal(key, made));
+      // Signed in on this phone only to set up the screen: sign out again.
+      let signedOut = false;
+      try {
+        if (sessionStorage.getItem("wakeSignedInForScreen")) { sessionStorage.removeItem("wakeSignedInForScreen"); await hub.logout(); signedOut = true; }
+      } catch (_) { /* keep going */ }
       clear(box, h("div", { class: "card center-card" },
         h("div", { class: "done-badge", style: { margin: "0 auto 10px" } }, icon("check", 28)),
         h("h2", { style: { justifyContent: "center" } }, "All set"),
         h("p", { class: "muted" }, `${name} signs in by itself in a few seconds.`),
         h("p", { class: "hint" }, "If it's still showing the code after a minute, scan the new code it shows. Change or remove it any time in Settings › Screens."),
-        h("div", { class: "actions center" }, h("a", { class: "btn", href: "#/home" }, "Done"))));
+        signedOut ? h("p", { class: "hint" }, "You're signed out of Wake on this phone again.") : null,
+        signedOut ? null : h("div", { class: "actions center" }, h("a", { class: "btn", href: "#/home" }, "Done"))));
     } catch (err) {
       if (made) await removeScreen(hub, made).catch(() => {});
       busy(go, false);

@@ -1,10 +1,10 @@
 // Settings › Screens: the wall screens around the home (Raspberry Pis showing Wake).
 // Same controls as the Wake app's Screens: name, room, brightness, Light / Dark, remove.
 
-import { h, clear, icon, toast, select, sheet, field, busy, confirmSheet, empty } from "../ui.js?v=4.6.2";
-import { head } from "./admin.js?v=4.6.2";
-import { loadHome } from "../store.js?v=4.6.2";
-import { listScreens, renameScreen, moveScreen, setScreenBrightness, setScreenAppearance, removeScreen, APPEARANCES } from "../screens.js?v=4.6.2";
+import { h, clear, icon, toast, select, sheet, field, busy, confirmSheet, empty } from "../ui.js?v=4.6.3";
+import { head } from "./admin.js?v=4.6.3";
+import { loadHome } from "../store.js?v=4.6.3";
+import { listScreens, renameScreen, moveScreen, setScreenBrightness, setScreenAppearance, removeScreen, APPEARANCES } from "../screens.js?v=4.6.3";
 
 export async function wallScreens(ctx) {
   const { hub } = ctx;

@@ -1,10 +1,10 @@
 /* DM Sans, bundled like the app's (Open Font License, fonts/DM-Sans-OFL.txt).
    One variable file with weight and optical size, so big titles get the display cut. */
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.2) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.2) format("woff2");
+  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.3) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.3) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.2) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.2) format("woff2");
+  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.3) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.3) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* Wake setup — the Wake app's look (Theme.swift, Glass.swift):
@@ -765,8 +765,8 @@ body.screen .tile .more { display: none; }
 body.full .tabbar-wrap { display: none !important; }
 main.fill { max-width: none !important; padding: 0 !important; margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .lv { --lv-white: #FBF6EE; position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
-.lv-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 12px 0; }
-.lv-icon { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lv-head { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; padding: max(14px, env(safe-area-inset-top)) 14px 6px; }
+.lv-icon { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lv-icon:active { background: rgba(127, 127, 127, .14); }
 .lv-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; text-align: center; }
 .lv-name { max-width: 100%; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -809,13 +809,25 @@ main.fill { max-width: none !important; padding: 0 !important; margin: 0; min-he
 .lv-track { position: relative; width: 100%; height: 30px; touch-action: none; cursor: pointer; }
 .lv-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; }
 .lv-knob { position: absolute; top: 2px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); pointer-events: none; }
-.lv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.lv-effects .chip { box-shadow: none; }
+.lv-fx { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.lv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.lv-effects .chip { box-shadow: none; flex: none; }
+/* a long list: one row to swipe through, fading out at the edge */
+.lv-effects.scroll { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x;
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 32px; }
+.lv-effects.scroll::-webkit-scrollbar { display: none; }
+.lv-effects .chip.all { display: inline-flex; align-items: center; gap: 6px; }
+.lv-fx-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-fx-list .chip { box-shadow: none; }
 @media (prefers-color-scheme: light) { .lv { --lv-white: #FFE4BC; } }
 /* tablets and wall screens standing up: a bigger bar, and the controls kept to a comfortable width */
 @media (min-width: 600px) {
-  .lv-name { font-size: 13px; }
-  .lv-room { font-size: 13px; }
+  .lv-head { grid-template-columns: 56px minmax(0, 1fr) 56px; padding: max(22px, env(safe-area-inset-top)) 24px 8px; }
+  .lv-icon { width: 56px; height: 56px; }
+  .lv-icon svg { width: 26px; height: 26px; }
+  .lv-name { font-size: 14px; }
+  .lv-room { font-size: 14px; }
+  .lv-center { padding-top: 24px; gap: 26px; }
   .lv-pill { width: 150px; height: 52px; font-size: 13px; }
   .lv.plain .lv-pill, .lv-body.solo .lv-pill:only-child { width: 200px; height: 68px; font-size: 14px; }
   .lv-bar { width: 240px; max-height: 560px; border-radius: 28px; }

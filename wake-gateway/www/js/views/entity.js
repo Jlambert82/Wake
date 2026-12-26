@@ -1,12 +1,12 @@
 // One entity, full screen: all its controls, then the same settings Home Assistant has
 // (name, icon, entity ID, area, labels, voice assistants, enabled, visible, delete), plus Wake's own.
 
-import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.6.2";
-import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel, isSpeakerDuplicate } from "../data.js?v=4.6.2";
-import { deviceName, integrationNames } from "../store.js?v=4.6.2";
-import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.6.2";
-import { formatState } from "../states.js?v=4.6.2";
-import { lightPage } from "./light.js?v=4.6.2";
+import { h, clear, icon, toast, busy, select, confirmSheet, empty, caps } from "../ui.js?v=4.6.3";
+import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn, PINNED, typeLabel, isSpeakerDuplicate } from "../data.js?v=4.6.3";
+import { deviceName, integrationNames } from "../store.js?v=4.6.3";
+import { circle, displayState, itemColor, refreshItem, entityHref } from "../tiles.js?v=4.6.3";
+import { formatState } from "../states.js?v=4.6.3";
+import { lightPage } from "./light.js?v=4.6.3";
 
 const SHOW_AS = {
   binary_sensor: [["", "Default"], ["door", "Door"], ["window", "Window"], ["garage_door", "Garage door"], ["opening", "Opening"], ["motion", "Motion"],
