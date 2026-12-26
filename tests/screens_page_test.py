@@ -59,3 +59,23 @@ with sync_playwright() as p:
     check(not errs, f"no errors {errs[:2]}")
     b.close()
 print("FAILED: %s" % fails if fails else "ALL PASSED")
+
+# ---------- signing in on a phone just to set up a screen doesn't leave it signed in ----------
+f2 = []
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=ARGS)
+    ctx = b.new_context(viewport={"width": 800, "height": 1280})
+    scr = ctx.new_page(); scr.goto(f"{B}/?demo=signedout&screen=1"); scr.wait_for_selector(".qr-box svg")
+    key = scr.get_attribute(".qr-box", "data-link").split("#/pair/")[1]
+    ph_ctx = b.new_context(viewport={"width": 390, "height": 844})   # the phone: its own browser
+    ph = ph_ctx.new_page()
+    ph.goto(f"{B}/?demo=signedout&screen=0#/pair/{key}"); ph.wait_for_selector("input[type=password]")
+    keep = ph.locator("input[type=checkbox]").first
+    check(not keep.is_checked(), "signing in from a screen's code: 'Keep me signed in' starts off")
+    ph.fill("input[autocomplete=username], input[type=text]", "owner"); ph.fill("input[type=password]", "pw"); ph.click("button[type=submit]")
+    ph.wait_for_selector("form.card select", timeout=8000); ph.click("form.card button[type=submit]"); ph.wait_for_selector("text=All set", timeout=8000)
+    check("signed out of Wake on this phone" in ph.inner_text("main"), "after setup the phone is signed out again")
+    time.sleep(5)
+    check(ph.locator(".offline-cover").count() == 0, "and doesn't show 'Can't reach the hub'")
+    b.close()
+print("FAILED: %s" % fails if fails else "ALL PASSED")

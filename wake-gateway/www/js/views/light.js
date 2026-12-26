@@ -2,9 +2,9 @@
 // the name and room at the top, a wide ON pill, a tall bar that fills with the light's own
 // colour, and a panel along the bottom with Color / White, colour circles and thin sliders.
 
-import { h, clear, icon, toast, select, sheet } from "../ui.js?v=4.6.2";
-import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn } from "../data.js?v=4.6.2";
-import { watch, remember, recall } from "../tiles.js?v=4.6.2";
+import { h, clear, icon, toast, select, sheet } from "../ui.js?v=4.6.3";
+import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn } from "../data.js?v=4.6.3";
+import { watch, remember, recall } from "../tiles.js?v=4.6.3";
 
 // The app's eight quick colours. Purple is the app's own (150, 70, 255).
 const QUICK = [
@@ -153,12 +153,39 @@ export async function lightPage(ctx, entityId) {
         white ? tab("white", "White", "temp") : h("span")) : null,
       mode === "color" && color ? colorControls() : null,
       mode === "white" && white ? whiteControls() : null,
-      fx.length ? h("div", { class: "lv-effects" }, fx.map((name) => h("button", { class: `chip ${a().effect === name ? "on" : ""}`, type: "button",
-        onclick: () => { guess("on", { effect: name }); call("turn_on", { effect: name }); } }, name))) : null);
+      fx.length ? effectsRow(fx) : null);
   }
   function draw() {
     drawTitle(); drawPill(); if (!dragging) drawBar(); drawPanel();
     if (on()) remember(item.st);
+  }
+
+  // ---------- Effects: one row you can swipe through; a long list also gets a searchable sheet ----------
+  function effectsRow(fx) {
+    const current = a().effect;
+    const choose = (name) => { guess("on", { effect: name }); call("turn_on", { effect: name }); };
+    const chip = (name) => h("button", { class: `chip ${current === name ? "on" : ""}`, type: "button", onclick: () => choose(name) }, name);
+    const many = fx.length > 8;
+    // The one that's on comes first, so it's always in sight.
+    const order = current && fx.includes(current) ? [current, ...fx.filter((n) => n !== current)] : fx;
+    const row = h("div", { class: `lv-effects${many ? " scroll" : ""}`, role: "group", "aria-label": "Effects" },
+      many ? h("button", { class: "chip all", type: "button", "aria-label": `All ${fx.length} effects`, onclick: () => effectsSheet(fx, choose) }, icon("search", 15), `All ${fx.length}`) : null,
+      order.map(chip));
+    return h("div", { class: "lv-fx" }, h("span", { class: "caps lv-slabel" }, "Effects"), row);
+  }
+  function effectsSheet(fx, choose) {
+    const s = sheet("Effects");
+    const search = h("input", { type: "search", placeholder: "Search effects", "aria-label": "Search effects" });
+    const list = h("div", { class: "lv-fx-list" });
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const hits = fx.filter((n) => n.toLowerCase().includes(q));
+      clear(list, hits.length ? hits.map((name) => h("button", { class: `chip ${a().effect === name ? "on" : ""}`, type: "button", onclick: () => { choose(name); s.close(); } }, name))
+        : h("p", { class: "muted" }, "No effects match."));
+    };
+    search.addEventListener("input", draw);
+    draw();
+    s.body.append(h("div", { class: "search", style: { marginBottom: "14px" } }, icon("search", 18), search), list);
   }
 
   // ---------- Color: quick circles, then Hue and Saturation ----------

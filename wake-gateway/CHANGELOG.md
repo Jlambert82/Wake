@@ -1,3 +1,9 @@
+## 1.3.3
+- Wake website 4.6.3:
+  - **Light screen:** a long list of effects is now one row you can swipe through (the one that's on comes first), with **All N** to search them all; it no longer pushes the page off the screen or squashes the brightness bar. More room at the top, and bigger back and settings buttons on tablets and wall screens.
+  - **Signing in only to set up a screen** (from its code) no longer keeps your phone signed in: "Keep me signed in" starts off, and the phone signs out again once the screen is set up.
+  - A browser that signs out no longer shows "Can't reach the hub" afterwards.
+
 ## 1.3.2
 - Wake website 4.6.2, wall screens:
   - **Removing a screen** takes it straight back to its setup code, without "Can't reach the hub" or a loading page first: when the connection drops, Wake asks the hub at once whether the sign-in still works.

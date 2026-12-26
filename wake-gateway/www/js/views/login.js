@@ -1,8 +1,8 @@
 // Wake's own sign-in screen (uses Home Assistant's login flow underneath).
 
-import { backdrop } from "../art.js?v=4.6.2";
-import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.6.2";
-import { logo } from "../brand.js?v=4.6.2";
+import { backdrop } from "../art.js?v=4.6.3";
+import { h, clear, field, busy, setError, icon } from "../ui.js?v=4.6.3";
+import { logo } from "../brand.js?v=4.6.3";
 
 export function login(root, hub, { onDone, onChangeHub, onCode }) {
   const user = h("input", { type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
@@ -11,7 +11,9 @@ export function login(root, hub, { onDone, onChangeHub, onCode }) {
   const fPass = field("Password", pass);
   const banner = h("div", { class: "banner error", role: "alert", hidden: true });
   const go = h("button", { class: "btn primary big", type: "submit" }, "Sign in");
-  const keep = h("input", { type: "checkbox", checked: hub.persist !== false });
+  // Signing in only to set up a wall screen (from its code): don't stay signed in on this phone.
+  const forScreen = location.hash.startsWith("#/pair/");
+  const keep = h("input", { type: "checkbox", checked: hub.persist !== false && !forScreen });
   const keepRow = h("label", { class: "check" }, keep, h("span", {}, "Keep me signed in on this device"),
     h("small", { class: "hint" }, "Turn this off on a shared or public computer."));
   const form = h("form", { novalidate: true }, banner, fUser, fPass, keepRow, h("div", { class: "actions" }, go));
@@ -49,6 +51,7 @@ export function login(root, hub, { onDone, onChangeHub, onCode }) {
     if (Date.now() < waitUntil) return;
     showError("");
     hub.persist = keep.checked;
+    if (forScreen) { try { sessionStorage.setItem("wakeSignedInForScreen", "1"); } catch (_) { /* storage off */ } }
     busy(go, true, "Signing in…");
     try {
       const step = await hub.login(user.value.trim(), pass.value);

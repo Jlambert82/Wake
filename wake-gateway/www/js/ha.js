@@ -254,7 +254,7 @@ export class Hub {
       };
       ws.onclose = () => {
         this._wsReady = null;
-        this._status("down");
+        if (this.loggedIn) this._status("down");   // after signing out, a closed connection is expected
         // Was this sign-in removed (like a screen taken out of Settings)? Ask straight away,
         // so that shows at once instead of "Can't reach the hub".
         if (this.loggedIn) this._checkSignIn();
