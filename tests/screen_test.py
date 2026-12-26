@@ -52,7 +52,8 @@ with sync_playwright() as p:
     phone.screenshot(path=f"{SHOTS}/3-phone-done.png")
 
     scr.wait_for_selector(".tabbar", timeout=10000)
-    time.sleep(0.8)
+    scr.wait_for_selector("main .tile", timeout=10000)
+    time.sleep(0.5)
     scr.screenshot(path=f"{SHOTS}/4-screen-home.png")
     labels = scr.eval_on_selector_all(".section-label", "e => e.map(x => x.textContent)")
     check(room_name.upper() in [l.upper() for l in labels], f"screen Home shows its room first ({labels[:3]})")
@@ -106,7 +107,7 @@ with sync_playwright() as p:
         fits = pg.evaluate("document.documentElement.scrollHeight <= innerHeight + 2")
         check(fits, f"light screen fits on one page, no scrolling ({name})")
         check(pg.locator(".tabbar-wrap:visible").count() == 0, f"no tab bar over the light screen ({name})")
-        check(pg.locator("button[aria-label='Device settings']").count() == (0 if screen else 1), f"gear only off the wall screen ({name})")
+        check(pg.locator("button[aria-label='Device settings']").count() == 1, f"gear for an owner account, on screens too ({name})")
         if name == "phone-dark":
             # Drag the brightness bar down to about 40%.
             box = pg.locator(".lv-bar").bounding_box()

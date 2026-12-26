@@ -3,7 +3,8 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo } from "./ui.js?v=4.5.0";
+import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.5.0";
+import { theme, setTheme } from "./appearance.js?v=4.5.0";
 import { backdrop } from "./art.js?v=4.5.0";
 import qrcode from "./vendor/qrcode.js?v=4.5.0";
 
@@ -171,4 +172,91 @@ export function offlineWatch(hub, onBack) {
       if (was) onBack();
     }
   });
+}
+
+// ---------- the screen's own menu: appearance, brightness, full screen ----------
+
+const HELPER = "http://127.0.0.1:8765";
+const DIM = "wakeDim";
+const FULL = "wakeFullscreen";
+
+// Ask the Wake Screen helper on the Pi (helper.py) about the screen's real brightness.
+async function helper(method, value) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 2500);
+  try {
+    const res = await fetch(`${HELPER}/brightness`, {
+      method, signal: ctl.signal, cache: "no-store",
+      ...(method === "POST" ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) } : {}),
+    });
+    return res.ok ? res.json() : { kind: "none" };
+  } catch (_) { return { kind: "none" }; } finally { clearTimeout(t); }
+}
+
+// When the screen's real brightness can't be set, Wake dims the picture instead.
+export function applyDim() {
+  const v = Number(store(DIM) || 100);
+  let veil = document.getElementById("wake-dim");
+  if (v >= 100) { veil?.remove(); return; }
+  if (!veil) { veil = h("div", { id: "wake-dim", "aria-hidden": "true" }); document.body.append(veil); }
+  veil.style.opacity = String(((100 - v) / 100) * 0.85);
+}
+
+// Full screen is the person's choice. A browser only allows it after a tap, so when it's
+// on, the first touch after Wake opens puts it back.
+const kiosk = () => !document.fullscreenElement && innerHeight >= screen.height - 2 && innerWidth >= screen.width - 2;
+export function setupFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  const again = () => { if (store(FULL) === "1" && !document.fullscreenElement && !kiosk()) document.documentElement.requestFullscreen().catch(() => {}); };
+  document.addEventListener("pointerdown", again, { once: true, capture: true });
+}
+
+export function screenMenu({ admin, onSignOut }) {
+  const s = sheet(screenName() || "This screen");
+  // Appearance
+  const seg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Appearance" },
+    [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) => {
+      const r = h("input", { type: "radio", name: "wake-theme", value: v, checked: theme() === v });
+      r.addEventListener("change", () => setTheme(v));
+      return h("label", {}, r, h("span", {}, label));
+    }));
+  // Brightness
+  const range = h("input", { type: "range", min: "5", max: "100", step: "1", value: store(DIM) || "100", "aria-label": "Brightness", disabled: true });
+  const note = h("small", { class: "muted" }, "Checking this screen…");
+  let kind = "none";
+  helper("GET").then((r) => {
+    kind = r.kind || "none";
+    range.disabled = false;
+    if (kind !== "none" && r.value != null) range.value = String(r.value);
+    note.textContent = kind === "backlight" ? "Sets the screen's own backlight."
+      : kind === "ddc" ? "Sets the monitor's own brightness. It can take a second to follow."
+        : "This screen's own brightness can't be set from Wake, so Wake dims the picture instead.";
+  });
+  let pending = null;
+  range.addEventListener("input", () => {
+    const v = Number(range.value);
+    if (kind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); return; }
+    clearTimeout(pending);
+    pending = setTimeout(() => helper("POST", v), 120);
+  });
+  // Full screen
+  const canFull = document.fullscreenEnabled && !kiosk();
+  const full = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Full screen", checked: !!document.fullscreenElement || store(FULL) === "1" });
+  full.addEventListener("change", async () => {
+    store(FULL, full.checked ? "1" : null);
+    try {
+      if (full.checked && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if (!full.checked && document.fullscreenElement) await document.exitFullscreen();
+    } catch (_) { toast("Couldn't change full screen here", "error"); }
+  });
+
+  s.body.append(
+    h("section", { class: "group glass" },
+      h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Appearance"), seg),
+      h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Brightness"), range, note),
+      canFull ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("grid", 16)), h("span", { class: "lbl" }, "Full screen", h("small", {}, "Hide the Pi's desktop and title bar")), full) : null),
+    h("section", { class: "group glass" },
+      admin ? h("a", { class: "gr", href: "#/settings", onclick: () => s.close() }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings"), icon("chevron", 18)) : null,
+      !admin ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings", h("small", {}, "This screen's account can't change settings. Sign out and sign in as an owner to use them here."))) : null,
+      h("button", { class: "gr danger", type: "button", onclick: () => { s.close(); onSignOut(); } }, "Sign out of this screen")));
 }

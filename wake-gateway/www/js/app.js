@@ -22,7 +22,8 @@ import { sections, landing } from "./views/admin.js?v=4.5.0";
 import { security } from "./views/security.js?v=4.5.0";
 import { routineEditor } from "./views/routine.js?v=4.5.0";
 import { backdrop } from "./art.js?v=4.5.0";
-import { isScreen, pairScreen, offlineWatch } from "./screen.js?v=4.5.0";
+import { isScreen, pairScreen, offlineWatch, screenMenu, applyDim, setupFullscreen } from "./screen.js?v=4.5.0";
+import { applyTheme } from "./appearance.js?v=4.5.0";
 import { pairPage } from "./views/pair.js?v=4.5.0";
 import { startLive, clearWatchers } from "./tiles.js?v=4.5.0";
 
@@ -47,6 +48,7 @@ const APP_SUB = {
 };
 const SCREEN = isScreen();
 if (SCREEN) document.body.classList.add("screen");
+applyTheme();
 // The Settings area: every section, plus pages reached from inside them.
 const SECTIONS = sections({
   people, areas: areasAdmin, add: addDevice, integrations, hardware, updates: updatesPage,
@@ -187,7 +189,14 @@ async function start() {
   shell(hub);
 }
 
-function shell(hub) {
+async function shell(hub) {
+  // On a wall screen, Settings is only for an owner or admin account; a screen's own account
+  // (set up by QR code) gets the everyday controls.
+  const me = await hub.ws("auth/current_user").catch(() => null);
+  const admin = !me || !!(me.is_admin || me.is_owner);
+  const LOCKED = SCREEN && !admin;
+  document.body.classList.toggle("screen-locked", LOCKED);
+  if (SCREEN) { applyDim(); setupFullscreen(); }
   const main = h("main", { id: "main", tabindex: "-1" });
   const frame = h("div", { class: "content" });
   const shellEl = h("div", { class: "shell" });
@@ -233,7 +242,7 @@ function shell(hub) {
   const bar = h("div", { class: "tabbar-wrap" },
     h("a", { class: "gcircle", href: "#/devices/music", "aria-label": "Music" }, icon("note", 19)),
     h("nav", { class: "tabbar", "aria-label": "Main" }, tabs),
-    SCREEN ? null : h("button", { class: "gcircle", type: "button", "aria-label": "Add", onclick: addMenu }, icon("plus", 20)));
+    LOCKED ? null : h("button", { class: "gcircle", type: "button", "aria-label": "Add", onclick: addMenu }, icon("plus", 20)));
   clear(root, h("a", { class: "skip", href: "#main", onclick: (e) => { e.preventDefault(); main.focus(); } }, "Skip to content"), shellEl, bar);
 
   // Live updates: tiles and controls change as soon as anything changes at home.
@@ -255,7 +264,7 @@ function shell(hub) {
     let [id, ...rest] = path.split("/");
     if (ALIASES[id]) { location.replace(`#/${[ALIASES[id], ...rest].join("/")}`); return; }
     // A wall screen has no Settings: those are changed from a phone or computer.
-    if (SCREEN && (id === "settings" || id === "pair")) { location.replace("#/home"); return; }
+    if ((LOCKED && id === "settings") || (SCREEN && id === "pair")) { location.replace("#/home"); return; }
     const settingsMode = id === "settings";
     let page, title, current, backTo = null;
 
@@ -286,6 +295,7 @@ function shell(hub) {
     const ctx = {
       hub,
       screen: SCREEN,
+      locked: LOCKED,
       // A page drawn edge to edge with its own header (the light screen).
       fullscreen: () => { full = true; },
       back: () => (depth > 1 ? history.back() : (location.hash = backTo || "#/home")),
@@ -301,7 +311,9 @@ function shell(hub) {
       ? h("div", { class: "topbar" }, h("span", { class: "top-date" }, today),
         h("div", { class: "right" },
           h("a", { class: "gcircle sm", href: "#/activity", "aria-label": "Activity" }, icon("clock", 19)),
-          SCREEN ? null : h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
+          SCREEN ? h("button", { class: "gcircle sm", type: "button", "aria-label": "Screen settings",
+            onclick: () => screenMenu({ admin, onSignOut: async () => { await hub.logout(); location.hash = ""; start(); } }) }, icon("settings", 19))
+            : h("a", { class: "gcircle sm", href: "#/settings", "aria-label": "Settings" }, icon("settings", 19))))
       : h("div", { class: "topbar" },
         backTo ? h("button", { class: "gcircle sm", "aria-label": "Back", onclick: () => (depth > 1 ? history.back() : (location.hash = backTo)) }, icon("left", 20))
           : h("a", { class: "gcircle sm", href: "#/home", "aria-label": "Back to Wake" }, icon("left", 20)),

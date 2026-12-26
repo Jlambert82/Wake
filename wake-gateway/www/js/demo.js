@@ -65,6 +65,7 @@ export class DemoHub {
     await wait(300);
     if (!username || !password) return { type: "form", step_id: "init", errors: { base: "invalid_auth" } };
     this._loggedIn = true;
+    this._screenUser = username.startsWith("screen_");   // a wall screen's own account isn't an admin
     return { type: "create_entry", result: "demo-code" };
   }
   login(u, p) { return this.loginStep({ username: u, password: p }); }
@@ -120,6 +121,7 @@ export class DemoHub {
       case "get_config": return { ...s.config };
       case "auth/current_user": {
         const u = s.users.find((x) => x.is_owner) || s.users[0];
+        if (this._screenUser) return { id: "screen", name: "Wall screen", is_owner: false, is_admin: false, mfa_modules: [] };
         return { id: u.id, name: u.name, is_owner: u.is_owner, is_admin: true,
           mfa_modules: [{ id: "totp", name: "Authenticator app", enabled: !!this._mfa }] };
       }

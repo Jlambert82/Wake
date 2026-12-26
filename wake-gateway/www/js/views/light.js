@@ -5,7 +5,6 @@
 import { h, clear, icon, toast, select, sheet } from "../ui.js?v=4.5.0";
 import { loadAll, itemFor, GROUPS, automaticGroup, groupById, setPinned, setType, isOn } from "../data.js?v=4.5.0";
 import { watch, remember, recall } from "../tiles.js?v=4.5.0";
-import { isScreen } from "../screen.js?v=4.5.0";
 
 // The app's eight quick colours. Purple is the app's own (150, 70, 255).
 const QUICK = [
@@ -227,7 +226,7 @@ export async function lightPage(ctx, entityId) {
 
   // ---------- the frame: back, name, settings ----------
   const back = h("button", { class: "lv-icon", type: "button", "aria-label": "Back", onclick: () => ctx.back() }, icon("left", 22));
-  const gear = !isScreen() && item.reg ? h("button", { class: "lv-icon", type: "button", "aria-label": "Device settings", onclick: () => settingsSheet(ctx, data, item) }, icon("settings", 21)) : h("span", { class: "lv-icon" });
+  const gear = !ctx.locked && item.reg ? h("button", { class: "lv-icon", type: "button", "aria-label": "Device settings", onclick: () => settingsSheet(ctx, data, item) }, icon("settings", 21)) : h("span", { class: "lv-icon" });
   const head = h("header", { class: "lv-head" }, back, title, gear);
 
   watch(item.id, (st) => { item.st = st; if (!dragging) draw(); });
