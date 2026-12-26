@@ -1,10 +1,10 @@
 // Settings search: finds pages, the settings inside them ("time zone", "backup key"), and your own
 // things (devices, rooms, integrations, people, routines, scenes).
 
-import { h, icon } from "../ui.js?v=4.6.3";
-import { loadAll } from "../data.js?v=4.6.3";
-import { deviceName, integrationNames } from "../store.js?v=4.6.3";
-import { deviceIconFor, brandIcon } from "../icons.js?v=4.6.3";
+import { h, icon } from "../ui.js?v=4.6.4";
+import { loadAll } from "../data.js?v=4.6.4";
+import { deviceName, integrationNames } from "../store.js?v=4.6.4";
+import { deviceIconFor, brandIcon } from "../icons.js?v=4.6.4";
 
 // [page id, what it's called, other words people use]
 const SETTINGS = [

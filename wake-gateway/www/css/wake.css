@@ -1,10 +1,10 @@
 /* DM Sans, bundled like the app's (Open Font License, fonts/DM-Sans-OFL.txt).
    One variable file with weight and optical size, so big titles get the display cut. */
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.3) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.3) format("woff2");
+  src: url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.4) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2?v=4.6.4) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000;
-  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.3) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.3) format("woff2");
+  src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.4) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2?v=4.6.4) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* Wake setup — the Wake app's look (Theme.swift, Glass.swift):
@@ -560,7 +560,7 @@ body:not(.mode-settings) main { max-width: 1100px; padding: 12px 20px 140px; }
 
 /* top bar: date in small capitals, then round glass buttons */
 .topbar { margin-bottom: 18px; min-height: 44px; }
-.top-date { flex: 1; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--secondary); }
+.top-date { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--secondary); }
 .gcircle, .gcircle.sm { width: 44px; height: 44px; background: var(--float-bg); border: 1px solid var(--float-border); box-shadow: var(--float-shadow);
   -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); color: var(--ink); }
 button.gcircle { font: inherit; }
@@ -876,3 +876,28 @@ main.fill { max-width: none !important; padding: 0 !important; margin: 0; min-he
 .screen-card .row-inline input[type=range] { flex: 1; }
 .screen-card .gr { padding-left: 0; padding-right: 0; }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--secondary); }
+
+/* 4.6.4: wall screens are read from across the room and tapped with a finger:
+   a bigger bottom bar and date than on a phone */
+@media (min-width: 600px) {
+  body.screen .top-date { font-size: 15px; letter-spacing: 1.8px; }
+  body.screen .topbar { min-height: 56px; }
+  body.screen .topbar .gcircle, body.screen .topbar .gcircle.sm { width: 54px; height: 54px; }
+  body.screen .topbar .gcircle svg { width: 23px; height: 23px; }
+  body.screen .tabbar-wrap { width: min(100% - 48px, 620px); bottom: 30px; gap: 12px; }
+  body.screen .tabbar-wrap .gcircle { width: 66px; height: 66px; }
+  body.screen .tabbar-wrap .gcircle svg { width: 26px; height: 26px; }
+  body.screen .tabbar { padding: 6px; border-radius: 36px; gap: 4px; }
+  body.screen .tab { height: 54px; border-radius: 27px; gap: 9px; }
+  body.screen .tab svg { width: 24px; height: 24px; }
+  body.screen .tab span { font-size: 12px; letter-spacing: 1.5px; }
+  body.screen .tab[aria-current] { padding: 0 20px; }
+  body.screen main:not(.fill) { padding-bottom: 150px; }
+}
+/* effect chips on the light screen's panel: solid in both looks (the panel isn't glass) */
+.lv-panel .chip { background: var(--fill); border: 1px solid transparent; color: var(--ink); box-shadow: none; }
+.lv-panel .chip.on { background: var(--ink-fill); color: var(--on-fill); }
+/* light mode: the slider lines' pale middle (white light) needs an edge on the white panel */
+@media (prefers-color-scheme: light) { .lv-line { box-shadow: 0 0 0 1px rgba(0, 0, 0, .10); } }
+/* a tall wall screen standing up: let the brightness bar use the height */
+@media (min-width: 600px) and (orientation: portrait) { .lv-bar { max-height: 700px; } }

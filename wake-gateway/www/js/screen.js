@@ -3,11 +3,11 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.3";
-import { theme, setTheme } from "./appearance.js?v=4.6.3";
-import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.3";
-import { backdrop } from "./art.js?v=4.6.3";
-import qrcode from "./vendor/qrcode.js?v=4.6.3";
+import { h, clear, icon, spinner, wakeLogo, sheet, toast } from "./ui.js?v=4.6.4";
+import { theme, setTheme } from "./appearance.js?v=4.6.4";
+import { brightnessId, appearanceId, setScreenBrightness, setScreenAppearance } from "./screens.js?v=4.6.4";
+import { backdrop } from "./art.js?v=4.6.4";
+import qrcode from "./vendor/qrcode.js?v=4.6.4";
 
 const FLAG = "wakeScreen";
 const ROOM = "wakeScreenRoom";

@@ -2,9 +2,9 @@
 // Every brand's setup is a series of steps (forms, menus, sign-in links),
 // so this one screen covers them all.
 
-import { h, clear, icon, sheet, field, busy, spinner, md, select, toast } from "./ui.js?v=4.6.3";
-import { flowStrings, humanize, loadIntegrations, updateDevice, deviceName } from "./store.js?v=4.6.3";
-import { loadAll, itemFor, GROUPS, groupById, automaticGroup, setType } from "./data.js?v=4.6.3";
+import { h, clear, icon, sheet, field, busy, spinner, md, select, toast } from "./ui.js?v=4.6.4";
+import { flowStrings, humanize, loadIntegrations, updateDevice, deviceName } from "./store.js?v=4.6.4";
+import { loadAll, itemFor, GROUPS, groupById, automaticGroup, setType } from "./data.js?v=4.6.4";
 
 const ABORT_TEXT = {
   already_configured: "This is already set up in Wake.",

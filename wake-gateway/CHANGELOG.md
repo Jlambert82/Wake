@@ -1,3 +1,9 @@
+## 1.3.4
+- Wake website 4.6.4, look and spacing:
+  - **Wall screens:** a bigger bottom bar (bigger buttons, icons and labels) and a bigger date and top buttons, for reading across the room and tapping with a finger.
+  - The date at the top is a little larger everywhere.
+  - **Light mode:** the light screen's effect chips have a proper background (they looked like plain text), the warm-to-cool line has an edge on the white panel, and the brightness bar uses more of a tall screen.
+
 ## 1.3.3
 - Wake website 4.6.3:
   - **Light screen:** a long list of effects is now one row you can swipe through (the one that's on comes first), with **All N** to search them all; it no longer pushes the page off the screen or squashes the brightness bar. More room at the top, and bigger back and settings buttons on tablets and wall screens.
