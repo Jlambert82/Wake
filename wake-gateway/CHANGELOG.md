@@ -1,3 +1,6 @@
+## 1.2.1
+- Wall screens: Wake opens in a window by default, and the screen menu (the gear) has Light / Dark / Auto, brightness, full screen and Wake Settings for owners. (These were added after 1.2.0 shipped, so 1.2.0 hubs didn't get them.)
+
 ## 1.2.0
 - Wake website 4.5.0: wall screens, and light controls like the iPhone app.
   - **Wall screens** (a Raspberry Pi with a touchscreen, opened as `https://<hub>/?screen=1`; see `wake-screen/`):
