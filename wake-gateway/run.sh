@@ -46,6 +46,7 @@ sed -e "s#%%CERT%%#${CERTFILE}#g" \
     -e "s#%%KEY%%#${KEYFILE}#g" \
     -e "s#%%UPSTREAM%%#${UPSTREAM}#g" \
     -e "s#%%HSTS%%#${HSTS}#g" \
+    -e "s#%%VERSION%%#$(bashio::addon.version | tr -cd '0-9A-Za-z.-')#g" \
     /etc/nginx/nginx.conf.tmpl > /etc/nginx/nginx.conf
 
 # Does Home Assistant trust the gateway to say who each visitor is?

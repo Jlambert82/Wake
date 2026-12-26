@@ -227,6 +227,16 @@ http {
         # -- For a wall screen's start page (a file on the screen itself), before it opens Wake:
         #    is the hub up? 401 means Home Assistant is answering; 502/504 means it isn't yet.
         #    Readable from any page, and it never carries a sign-in. --
+        # Which Wake Gateway this is (shown on a wall screen's settings page). Same origin only.
+        location = /wake-version {
+            limit_except GET { deny all; }
+            limit_req zone=static_ip burst=20 nodelay;
+            default_type application/json;
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            return 200 '{"gateway":"%%VERSION%%"}';
+        }
+
         location = /wake-ping {
             limit_except GET { deny all; }
             limit_req zone=static_ip burst=20 nodelay;

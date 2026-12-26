@@ -3,11 +3,11 @@
 // - setting a screen up by QR code instead of typing a password on it
 // - "Can't reach the hub" while the connection is down, then carry on by itself
 
-import { h, clear, icon, spinner, wakeLogo, sheet, toast, statusView } from "./ui.js?v=4.7.0";
-import { theme, setTheme } from "./appearance.js?v=4.7.0";
-import { brightnessId, appearanceId, orientationId, ORIENTATIONS, setScreenBrightness, setScreenAppearance, setScreenOrientation } from "./screens.js?v=4.7.0";
-import { backdrop } from "./art.js?v=4.7.0";
-import qrcode from "./vendor/qrcode.js?v=4.7.0";
+import { h, clear, icon, spinner, wakeLogo, toast, statusView } from "./ui.js?v=4.8.0";
+import { theme, setTheme } from "./appearance.js?v=4.8.0";
+import { brightnessId, appearanceId, orientationId, ORIENTATIONS, setScreenBrightness, setScreenAppearance, setScreenOrientation } from "./screens.js?v=4.8.0";
+import { backdrop } from "./art.js?v=4.8.0";
+import qrcode from "./vendor/qrcode.js?v=4.8.0";
 
 const FLAG = "wakeScreen";
 const ROOM = "wakeScreenRoom";
@@ -16,7 +16,7 @@ const TAG = "wakeScreenTag";   // which screen this is in Home Assistant (see sc
 const LOCAL = "wakeScreenLocal";   // the Pi's own start page (helper.py), when Wake was opened from it
 const LOCAL_PAGE = "http://127.0.0.1:8765/";
 
-function store(key, value) {
+export function store(key, value) {
   try {
     if (value === undefined) return localStorage.getItem(key);
     if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
@@ -102,13 +102,17 @@ export function pairScreen(root, hub, { onDone, onPassword, notice }) {
   const qrBox = h("div", { class: "qr-box" });
   const status = h("p", { class: "pair-status", role: "status" });
   const passwordBtn = h("button", { class: "linkish", type: "button", onclick: () => { alive = false; onPassword(); } }, "Sign in with a password instead");
+  // On a Pi, the Wi-Fi can be changed right here (before it's set up, or after a reset).
+  const wifiBtn = h("button", { class: "linkish", type: "button", hidden: true, style: { marginLeft: "18px" },
+    onclick: () => import("./views/thisscreen.js?v=4.8.0").then((m) => m.wifiSheet()) }, "Wi-Fi");
+  helperGet("/info", 3000).then((i) => { if (i) { wifiBtn.hidden = false; wifiBtn.textContent = i.wifi ? `Wi-Fi: ${i.wifi.ssid}` : "Wi-Fi"; } });
   const card = h("div", { class: "onboard-card pair-card" },
     h("div", { class: "pair-logo" }, wakeLogo(64)),
     notice ? h("div", { class: "banner subtle", style: { textAlign: "left", marginBottom: "14px" } }, icon("info", 18), h("span", {}, notice)) : null,
     h("h1", {}, "Set up this screen"),
     h("p", { class: "lead" }, "Scan this code with the Wake app (Settings › Screens › Add a Screen) or your phone's camera, then choose the room."),
     qrBox, status,
-    h("p", { class: "hint center" }, passwordBtn));
+    h("p", { class: "hint center" }, passwordBtn, wifiBtn));
   clear(root, h("div", { class: "onboard" }, backdrop(), card));
 
   const fresh = async () => {
@@ -219,12 +223,15 @@ export function offlineWatch(hub, { onBack, onSignedOut }) {
 // ---------- the screen's own menu: appearance, brightness, full screen ----------
 
 const HELPER = "http://127.0.0.1:8765";
-const DIM = "wakeDim";
-const FULL = "wakeFullscreen";
+export const DIM = "wakeDim";
+export const FULL = "wakeFullscreen";
 const TURNED = "wakeTurnSynced";
 
 // Ask the Wake Screen helper on the Pi (helper.py) about the screen's real brightness.
-async function helper(method, value) {
+// The helper only exists on a Pi set up with Wake Screen, which always opens Wake from its own
+// start page (local=1). Elsewhere Wake doesn't knock on a door that isn't there.
+export async function brightnessHelper(method, value) {
+  if (!hasLocalPage()) return { kind: "none" };
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 2500);
   try {
@@ -236,9 +243,21 @@ async function helper(method, value) {
   } catch (_) { return { kind: "none" }; } finally { clearTimeout(t); }
 }
 
+// Anything else the helper knows (GET), with a short wait.
+export async function helperGet(path, ms = 6000) {
+  if (!hasLocalPage()) return null;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(`${HELPER}${path}`, { signal: ctl.signal, cache: "no-store" });
+    return res.ok ? res.json() : null;
+  } catch (_) { return null; } finally { clearTimeout(t); }
+}
+
 // Which way up the picture is. Only the Pi's helper can turn it (and the touch with it); on
 // other screens, the device itself decides.
-async function display(orientation) {
+export async function display(orientation) {
+  if (!hasLocalPage()) return { can: false };
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 9000);
   try {
@@ -256,16 +275,19 @@ async function applyOrientation(way) {
   if (!now.can || now.orientation === way) return;
   if (turning === way) return;
   turning = way;
-  try { await display(way); } finally { turning = null; }
+  try {
+    const r = await display(way);
+    if (r.can && r.touchChecked === false) touchCheck();
+  } finally { turning = null; }
 }
 
 // Set the screen's brightness: its real backlight through the helper when it can, otherwise
 // Wake dims the picture.
 let brightKind = null;
 async function applyBrightness(v) {
-  if (brightKind === null) brightKind = (await helper("GET")).kind || "none";
+  if (brightKind === null) brightKind = (await brightnessHelper("GET")).kind || "none";
   if (brightKind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); }
-  else { store(DIM, null); applyDim(); helper("POST", v); }
+  else { store(DIM, null); applyDim(); brightnessHelper("POST", v); }
 }
 
 // The screen follows its controls in Home Assistant (changed from the Wake app, this menu or a
@@ -313,98 +335,182 @@ export function applyDim() {
 
 // Full screen is the person's choice. A browser only allows it after a tap, so when it's
 // on, the first touch after Wake opens puts it back.
-const kiosk = () => !document.fullscreenElement && innerHeight >= screen.height - 2 && innerWidth >= screen.width - 2;
+export const kiosk = () => !document.fullscreenElement && innerHeight >= window.screen.height - 2 && innerWidth >= window.screen.width - 2;
+// ---------- links without the address bubble ----------
+// Chromium shows a link's address at the bottom of the window while it's touched. A wall
+// screen has no use for that, so its links become plain tappable elements.
+export function hideLinkAddresses() {
+  const swap = (a) => {
+    const href = a.getAttribute("href");
+    if (!href || !href.startsWith("#") || href === "#main") return;
+    a.removeAttribute("href");
+    a.dataset.href = href;
+    if (!a.hasAttribute("role")) a.setAttribute("role", "link");
+    if (!a.hasAttribute("tabindex")) a.tabIndex = 0;
+  };
+  const sweep = (node) => {
+    if (node.nodeType !== 1) return;
+    if (node.matches("a[href]")) swap(node);
+    node.querySelectorAll?.("a[href]").forEach(swap);
+  };
+  sweep(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === "attributes") swap(m.target);
+      else m.addedNodes.forEach(sweep);
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+  const follow = (el, e) => {
+    if (e.defaultPrevented) return;
+    const to = el.dataset.href;
+    if (location.hash === to) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    else location.hash = to;
+  };
+  document.addEventListener("click", (e) => { const el = e.target.closest?.("a[data-href]"); if (el) setTimeout(() => follow(el, e)); });
+  document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; const el = e.target.closest?.("a[data-href]"); if (el) follow(el, e); });
+}
+
+// ---------- touch the dot: lining touch up with the picture ----------
+// After the picture turns, touches can land somewhere else (the desktop may or may not turn
+// them itself). One tap on a dot shows how far off they are; the Pi's helper corrects it and
+// remembers it. Any tap anywhere counts, so it works however wrong touch is.
+export async function helperPost(path, body) {
+  if (!hasLocalPage()) return null;
+  try {
+    const res = await fetch(`${HELPER}${path}`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    return res.ok ? res.json() : null;
+  } catch (_) { return null; }
+}
+const SPOTS = [[0.2, 0.25], [0.75, 0.7], [0.25, 0.75], [0.8, 0.3]];
+// Where a touch at (u, v) lands when it's off by k quarter turns (as the helper counts them).
+const TURNS = [(u, v) => [u, v], (u, v) => [1 - v, u], (u, v) => [1 - u, 1 - v], (u, v) => [v, 1 - u]];
+let checking = null;
+export function touchCheck({ force = false } = {}) {
+  if (checking) return checking;
+  checking = new Promise((resolve) => {
+    const dot = h("div", { class: "tc-dot", "aria-hidden": "true" }, h("i"));
+    const title = h("h1", { class: "status-title" }, "Touch the dot");
+    const text = h("p", { class: "status-text" }, "So taps land right where your finger is.");
+    const skip = h("button", { class: "btn ghost small tc-skip", type: "button" }, "Skip");
+    const layer = h("div", { class: "touch-check", role: "dialog", "aria-label": "Line up touch" },
+      h("div", { class: "status-glow", "aria-hidden": "true" }),
+      h("div", { class: "tc-words" }, title, text), dot, skip);
+    document.body.append(layer);
+    let round = 0, busyNow = false;
+    const place = () => {
+      const [u, v] = SPOTS[round % SPOTS.length];
+      dot.style.left = `${u * 100}%`; dot.style.top = `${v * 100}%`;
+      dot.classList.remove("hit"); void dot.offsetWidth; dot.classList.add("show");
+    };
+    const finish = (ok) => {
+      layer.classList.add("leaving");
+      setTimeout(() => layer.remove(), 300);
+      checking = null;
+      if (ok) toast("Touch is lined up");
+      resolve(ok);
+    };
+    const giveUp = setTimeout(() => finish(false), 180000);   // nobody there: carry on as it is
+    skip.addEventListener("click", (e) => { if (e.pointerType === "mouse" || e.detail === 0) { clearTimeout(giveUp); finish(false); } });
+    layer.addEventListener("pointerdown", async (e) => {
+      if (e.pointerType === "mouse" || busyNow) return;     // a mouse isn't affected by any of this
+      e.preventDefault(); e.stopPropagation();
+      busyNow = true;
+      const [tu, tv] = SPOTS[round % SPOTS.length];
+      const ou = e.clientX / innerWidth, ov = e.clientY / innerHeight;
+      let best = 0, bestD = Infinity;
+      TURNS.forEach((f, k) => { const [x, y] = f(tu, tv); const d = (x - ou) ** 2 + (y - ov) ** 2; if (d < bestD) { bestD = d; best = k; } });
+      dot.classList.add("hit");
+      await helperPost("/touch", { turn: best });
+      round += 1;
+      // A tap that lands on the dot means touch is right; otherwise it was just corrected: once more.
+      if (best === 0) { clearTimeout(giveUp); busyNow = false; return finish(true); }
+      if (round >= 5) { clearTimeout(giveUp); busyNow = false; return finish(false); }
+      title.textContent = "Thanks. Now this one";
+      text.textContent = "Touch was turned to match the picture. Touch this dot to check.";
+      setTimeout(() => { busyNow = false; place(); }, 1200);   // labwc takes a moment to reload
+    }, true);
+    // nothing underneath gets the taps
+    ["pointerup", "click", "touchstart", "touchend"].forEach((t) => layer.addEventListener(t, (e) => { if (!e.target.closest(".tc-skip") || e.pointerType !== "mouse") e.stopPropagation(); }, true));
+    place();
+  });
+  return checking;
+}
+
+// After the picture turns (or when Wake opens on a screen that hasn't been checked that way up).
+export async function checkTouchIfNeeded() {
+  const r = await display();
+  if (r.can && r.touchChecked === false) return touchCheck();
+  return true;
+}
+
 export function setupFullscreen() {
   if (!document.fullscreenEnabled) return;
   const again = () => { if (store(FULL) === "1" && !document.fullscreenElement && !kiosk()) document.documentElement.requestFullscreen().catch(() => {}); };
   document.addEventListener("pointerdown", again, { once: true, capture: true });
 }
 
-export function screenMenu({ hub, admin, onSignOut }) {
-  const s = sheet(screenName() || "This screen");
-  const tag = screenTag();
-  // Appearance
-  const seg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Appearance" },
-    [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) => {
-      const r = h("input", { type: "radio", name: "wake-theme", value: v, checked: theme() === v });
-      r.addEventListener("change", () => { setTheme(v); if (tag) setScreenAppearance(hub, tag, v[0].toUpperCase() + v.slice(1)).catch(() => {}); });
-      return h("label", {}, r, h("span", {}, label));
-    }));
-  // Brightness
-  const range = h("input", { type: "range", min: "5", max: "100", step: "1", value: store(DIM) || "100", "aria-label": "Brightness", disabled: true });
-  const note = h("small", { class: "muted" }, "Checking this screen…");
-  let kind = "none";
-  helper("GET").then((r) => {
-    kind = r.kind || "none";
-    range.disabled = false;
-    if (kind !== "none" && r.value != null) range.value = String(r.value);
-    note.textContent = kind === "backlight" ? "Sets the screen's own backlight."
-      : kind === "ddc" ? "Sets the monitor's own brightness. It can take a second to follow."
-        : "This screen's own brightness can't be set from Wake, so Wake dims the picture instead.";
-  });
-  let pending = null;
-  range.addEventListener("input", () => {
-    const v = Number(range.value);
-    if (kind === "none") { store(DIM, v >= 100 ? null : String(v)); applyDim(); }
-    clearTimeout(pending);
-    pending = setTimeout(() => {
-      if (kind !== "none") helper("POST", v);
-      if (tag) setScreenBrightness(hub, tag, v).catch(() => {});   // so the Wake app shows it too
-    }, 150);
-  });
-  // Landscape / Portrait, and upside down (only where the Pi's helper can turn the picture)
-  const turnRow = h("div", { class: "gr stack", hidden: true });
-  const flip = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Upside down" });
-  const flipRow = h("div", { class: "gr", hidden: true }, h("span", { class: "ri" }, icon("reset", 16)), h("span", { class: "lbl" }, "Upside down", h("small", {}, "For a screen mounted the other way up")), flip);
-  let way = "Landscape";
-  const turnSeg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Orientation" },
-    ["Landscape", "Portrait"].map((v) => {
-      const r = h("input", { type: "radio", name: "wake-turn", value: v });
-      r.addEventListener("change", () => choose());
-      return h("label", {}, r, h("span", {}, v));
-    }));
-  const turnNote = h("small", { class: "muted" }, "");
-  turnRow.append(h("span", { class: "caps" }, "Orientation"), turnSeg, turnNote);
-  const choose = async () => {
-    const base = turnSeg.querySelector("input:checked")?.value || "Landscape";
-    const next = flip.checked ? `${base} flipped` : base;
-    if (next === way) return;
-    way = next;
-    turnNote.textContent = "Turning the screen…";
-    s.close();
-    if (tag) setScreenOrientation(hub, tag, next).catch(() => {});   // so the Wake app shows it too
-    const r = await display(next);
-    if (!r.can) toast("Couldn't turn this screen", "error");
-  };
-  flip.addEventListener("change", choose);
-  display().then((r) => {
-    if (!r.can) return;
-    way = r.orientation || "Landscape";
-    const base = way.replace(" flipped", "");
-    turnSeg.querySelector(`input[value="${base}"]`).checked = true;
-    flip.checked = way.endsWith("flipped");
-    turnRow.hidden = false; flipRow.hidden = false;
-    turnNote.textContent = "Touch turns with it.";
-  });
-  // Full screen
-  const canFull = document.fullscreenEnabled && !kiosk();
-  const full = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Full screen", checked: !!document.fullscreenElement || store(FULL) === "1" });
-  full.addEventListener("change", async () => {
-    store(FULL, full.checked ? "1" : null);
-    try {
-      if (full.checked && !document.fullscreenElement) await document.documentElement.requestFullscreen();
-      if (!full.checked && document.fullscreenElement) await document.exitFullscreen();
-    } catch (_) { toast("Couldn't change full screen here", "error"); }
-  });
+// ---------- what the screen tells Home Assistant, and what it's asked to do ----------
+// The screen reports itself in its info helper (so the Wake app can show versions, network
+// and when it was last seen), listens for Restart / Check for updates pressed in the app, and
+// installs updates at its chosen time every day.
 
-  s.body.append(
-    h("section", { class: "group glass" },
-      h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Appearance"), seg),
-      h("div", { class: "gr stack" }, h("span", { class: "caps" }, "Brightness"), range, note),
-      turnRow, flipRow,
-      canFull ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("grid", 16)), h("span", { class: "lbl" }, "Full screen", h("small", {}, "Hide the Pi's desktop and title bar")), full) : null),
-    h("section", { class: "group glass" },
-      admin ? h("a", { class: "gr", href: "#/settings", onclick: () => s.close() }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings"), icon("chevron", 18)) : null,
-      !admin ? h("div", { class: "gr" }, h("span", { class: "ri" }, icon("settings", 16)), h("span", { class: "lbl" }, "Wake Settings", h("small", {}, "Change this screen from the Wake app, or sign out here and sign in as an owner."))) : null,
-      h("button", { class: "gr danger", type: "button", onclick: () => { s.close(); onSignOut(); } }, "Sign out of this screen")));
+export const WEB_VERSION = () => document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1] || "";
+const short = (t, n) => (t || "").slice(0, n);
+let resetFlag = false;
+export async function reportInfo(hub, extra = {}) {
+  const tag = screenTag();
+  if (!tag) return;
+  const i = (await helperGet("/info")) || {};
+  const info = {
+    v: i.version || "", w: WEB_VERSION(), m: short((i.model || "").replace(/^Raspberry Pi /, "Pi "), 28), o: short((i.os || navigator.platform || "").replace(/ GNU\/Linux/, ""), 34),
+    ip: i.ip || "", s: short(i.wifi?.ssid || "", 32), d: i.display?.size || `${window.screen.width}x${window.screen.height}`, t: Math.floor(Date.now() / 1000),
+    ...(resetFlag ? { r: 1 } : {}), ...extra,
+  };
+  const { setScreenInfo } = await import("./screens.js?v=4.8.0");
+  await setScreenInfo(hub, tag, info).catch(() => {});
+}
+export function markReset() { resetFlag = true; }
+
+export async function updateScreenNow() {
+  const r = await helperPost("/update");
+  if (!r) return { ok: false, message: "This screen's software can't be updated from here (no Wake Screen helper)." };
+  return r;
+}
+
+export const UPDATE_TIME = "wakeUpdateTime";
+const LAST_AUTO = "wakeLastAutoUpdate";
+export function screenUpdateTime() { return store(UPDATE_TIME) || "03:00"; }
+
+export function screenDuties(hub) {
+  const tag = screenTag();
+  if (!tag) return;
+  import("./screens.js?v=4.8.0").then(({ restartId, updateId, updateTimeId }) => {
+    const ready = Date.now();
+    hub.subscribeEvents("state_changed", async (ev) => {
+      const id = ev?.data?.entity_id, st = ev?.data?.new_state, old = ev?.data?.old_state;
+      if (!st || Date.now() - ready < 3000) return;
+      if (id === updateTimeId(tag) && /^\d\d:\d\d/.test(st.state)) store(UPDATE_TIME, st.state.slice(0, 5));
+      if (!old || old.state === st.state) return;
+      if (id === restartId(tag)) { toast("Restarting this screen…"); setTimeout(() => helperPost("/restart", { what: "screen" }).then((r) => { if (!r?.ok) location.reload(); }), 800); }
+      if (id === updateId(tag)) { const r = await updateScreenNow(); toast(r.message || "Checked for updates"); await reportInfo(hub); setTimeout(() => location.reload(), r.updated ? 4000 : 1500); }
+    }).catch(() => {});
+    hub.ws("get_states").then((all) => {
+      const st = all.find((x) => x.entity_id === updateTimeId(tag));
+      if (st && /^\d\d:\d\d/.test(st.state)) store(UPDATE_TIME, st.state.slice(0, 5));
+    }).catch(() => {});
+  });
+  reportInfo(hub);
+  setInterval(() => reportInfo(hub), 30 * 60 * 1000);
+  // Every day at the chosen time: the newest screen software, then a fresh start of Wake (which
+  // also picks up a newer Wake from the hub).
+  setInterval(async () => {
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const today = now.toDateString();
+    if (hhmm !== screenUpdateTime() || store(LAST_AUTO) === today) return;
+    store(LAST_AUTO, today);
+    const r = await updateScreenNow();
+    await reportInfo(hub);
+    setTimeout(() => location.reload(), r.updated ? 5000 : 1000);
+  }, 20000);
 }

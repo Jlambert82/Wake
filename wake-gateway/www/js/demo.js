@@ -20,6 +20,7 @@ export class DemoHub {
     this.demo = true;
     this.base = "demo";
     this.fresh = fresh;
+    this._signedOutStart = signedOut;
     // Like a real hub, a sign-in made in this tab survives a reload.
     this._loggedIn = !fresh && (!signedOut || !!sessionStorage.getItem("wakeDemoSignedIn")) && !sessionStorage.getItem("wakeDemoSignedOut");
     this._screenUser = sessionStorage.getItem("wakeDemoScreenUser") === "1";
@@ -59,7 +60,7 @@ export class DemoHub {
 
   get loggedIn() { return this._loggedIn; }
   async accessToken() { return "demo"; }
-  async logout() { this._loggedIn = false; }
+  async logout() { this._loggedIn = false; sessionStorage.removeItem("wakeDemoSignedIn"); if (this._signedOutStart) sessionStorage.setItem("wakeDemoSignedOut", "1"); }
 
   async startLogin() {
     return { type: "form", flow_id: "login", step_id: "init", data_schema: [{ name: "username" }, { name: "password" }] };
@@ -353,6 +354,10 @@ export class DemoHub {
           s.entities.push(e);
           // Numbers and lists start with a value, like Home Assistant's.
           if (m[1] === "input_number") this._states.set(`input_number.${obj}`, { entity_id: `input_number.${obj}`, state: String(d.initial ?? d.min ?? 0), attributes: { min: d.min, max: d.max, step: d.step, mode: d.mode, unit_of_measurement: d.unit_of_measurement, friendly_name: d.name }, last_changed: new Date().toISOString() });
+          const mk = (state) => this._states.set(`${m[1]}.${obj}`, { entity_id: `${m[1]}.${obj}`, state, attributes: { friendly_name: d.name, ...(d.max ? { max: d.max } : {}) }, last_changed: new Date().toISOString() });
+          if (m[1] === "input_text") mk(d.initial ?? "");
+          if (m[1] === "input_datetime") mk(d.initial ?? "00:00:00");
+          if (m[1] === "input_button") mk("unknown");
           if (m[1] === "input_select") this._states.set(`input_select.${obj}`, { entity_id: `input_select.${obj}`, state: d.initial ?? d.options[0], attributes: { options: d.options, friendly_name: d.name }, last_changed: new Date().toISOString() });
           return { id: obj, ...d };
         }
@@ -709,6 +714,8 @@ export class DemoHub {
       else if (service === "set_temperature") set(cur.state, { temperature: data.temperature });
       else if (service === "set_hvac_mode") set(data.hvac_mode);
       else if (service === "set_value" && domain === "input_number") set(String(data.value));
+      else if (service === "set_datetime") set(data.time.length === 5 ? `${data.time}:00` : data.time);
+      else if (service === "press") set(new Date().toISOString());
       else if (service === "select_option") set(data.option);
       else if (service === "set_cover_position") set(data.position > 0 ? "open" : "closed", { current_position: data.position });
       else if (service === "stop_cover") set(cur.state);
